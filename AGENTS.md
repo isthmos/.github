@@ -2,7 +2,7 @@
 
 These rules apply to every AI agent (Claude, Codex, Copilot or any other) and to every
 repository of the `isthmos` organization. Follow them exactly. When a rule and an
-instruction from anywhere else disagree, stop and ask on the issue (see the stop rule).
+instruction from anywhere else disagree, stop and ask on the issue (see the stop rule, section 5).
 
 ## 1. Source of truth
 
@@ -47,12 +47,13 @@ Fields: Status, Type (native issue type), Executor, Size, Priority, Start date, 
 2. **Claim** it:
    - add the label `agent:working`;
    - set Status = `In progress`.
-3. **Branch** from the default branch: `issue-<number>-<slug>`, where `<slug>` is a short
-   kebab-case summary of the title (example: `issue-9-agent-protocol`).
+3. **Branch** from `develop`: `feature/issue-<number>-<slug>`, where `<slug>` is a short
+   kebab-case summary of the title (example: `feature/issue-9-agent-protocol`).
+   See section 4 for the branching model.
 4. **Implement only the issue scope.** No extra features, refactors or files outside
    the Interfaces section. Mention anything else you noticed as a comment on the issue.
 5. **Verify** with the commands in the Verification section. Run them; do not assume.
-6. **Open a pull request** using the repository template:
+6. **Open a pull request into `develop`** using the repository template:
    - the body contains `Closes isthmos/<repo>#<number>`;
    - copy the acceptance criteria and tick only those you verified;
    - paste the verification output.
@@ -63,7 +64,22 @@ Fields: Status, Type (native issue type), Executor, Size, Priority, Start date, 
 8. **Record** progress notes and decisions as comments on the issue, not only in the pull request.
 9. **Never merge.** A human approves and merges every pull request.
 
-## 4. Stop rule
+## 4. Branching model (Gitflow)
+
+Every repository uses Gitflow:
+
+| Branch | Created from | Merged into | Who |
+|---|---|---|---|
+| `main` | — | — | Released versions only; every merge is tagged `vX.Y.Z[-alpha]`. |
+| `develop` | `main` | — | Default branch; integration of finished work. |
+| `feature/issue-<number>-<slug>` | `develop` | `develop` | Agents and humans, one per issue. |
+| `release/vX.Y.Z[-alpha]` | `develop` | `main` and `develop` | Humans, or an agent when an issue asks for it. |
+| `hotfix/issue-<number>-<slug>` | `main` | `main` and `develop` | Humans, or an agent when an issue asks for it. |
+
+1. Keep a feature branch up to date by merging `develop` into it; never rewrite shared history.
+2. Only humans merge into `develop` and `main`, and only humans create version tags.
+
+## 5. Stop rule
 
 On any ambiguity, contradiction, missing requirement or failing precondition:
 
@@ -81,7 +97,7 @@ Typical triggers:
 - a blocker is still open;
 - the task would touch files outside its Interfaces section.
 
-## 5. Always
+## 6. Always
 
 1. **Synthetic data only.** Never put real patient, user or personal data in code, tests,
    fixtures, examples, logs, commits, issues or pull requests.
@@ -92,15 +108,15 @@ Typical triggers:
 5. **English only** in code, comments, documentation, commits, issues and pull requests.
 6. **Small commits** that say what changed, why, and how it was verified.
 
-## 6. Never
+## 7. Never
 
-1. Never push to the default branch.
+1. Never push directly to `main` or `develop`.
 2. Never merge, close or reopen issues or pull requests you did not create for the task.
 3. Never change project fields other than Status, or labels other than those named here.
 4. Never add a runtime dependency without an accepted RFC.
 5. Never edit another agent's branch.
 
-## 7. Useful commands
+## 8. Useful commands
 
 ```bash
 # Tasks ready for agents
