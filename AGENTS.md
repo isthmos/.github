@@ -73,11 +73,15 @@ Every repository uses Gitflow:
 | `main` | — | — | Released versions only; every merge is tagged `vX.Y.Z[-alpha]`. |
 | `develop` | `main` | — | Default branch; integration of finished work. |
 | `feature/issue-<number>-<slug>` | `develop` | `develop` | Agents and humans, one per issue. |
-| `release/vX.Y.Z[-alpha]` | `develop` | `main` and `develop` | Humans, or an agent when an issue asks for it. |
-| `hotfix/issue-<number>-<slug>` | `main` | `main` and `develop` | Humans, or an agent when an issue asks for it. |
+| `release/vX.Y.Z[-alpha]` | `develop` | `main` (then back-merge, rule 4) | Humans, or an agent when an issue asks for it. |
+| `hotfix/issue-<number>-<slug>` | `main` | `main` (then back-merge, rule 4) | Humans, or an agent when an issue asks for it. |
 
 1. Keep a feature branch up to date by merging `develop` into it; never rewrite shared history.
 2. Only humans merge into `develop` and `main`, and only humans create version tags.
+3. Head branches are deleted automatically when their pull request is merged; do not reuse a
+   merged branch name.
+4. After a `release/*` or `hotfix/*` pull request is merged into `main`, open a pull request from
+   `main` into `develop` so the release or fix reaches `develop`.
 
 ## 5. Stop rule
 
