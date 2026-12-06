@@ -1,0 +1,32 @@
+name: Epic
+description: A capability that groups several tasks (added as sub-issues).
+type: Epic
+labels: ["type:epic"]
+projects: ["isthmos/1"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: The capability this epic delivers, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What the epic covers.
+      placeholder: "- …"
+    validations:
+      required: true
+  - type: textarea
+    id: exit-criteria
+    attributes:
+      label: Exit criteria
+      description: Observable conditions that close the epic.
+      placeholder: "- …"
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Tasks are tracked as sub-issues of this epic.

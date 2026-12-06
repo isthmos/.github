@@ -1,0 +1,86 @@
+name: Task
+description: A unit of work an agent or a human can execute without outside context.
+type: Task
+projects: ["isthmos/1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every section is required. Agents follow [AGENTS.md](https://github.com/isthmos/.github/blob/main/AGENTS.md).
+        Use synthetic data only: never real patient or personal data.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this task exists. Link the parent epic and relevant RFCs.
+    validations:
+      required: true
+  - type: textarea
+    id: functional-requirements
+    attributes:
+      label: Functional requirements
+      description: Numbered FR-1, FR-2, …
+      placeholder: "- FR-1: …"
+    validations:
+      required: true
+  - type: textarea
+    id: non-functional-requirements
+    attributes:
+      label: Non-functional requirements
+      description: Numbered NFR-1, NFR-2, … Write "None" if there are none.
+      placeholder: "- NFR-1: …"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: Numbered AC-1, AC-2, … as a checklist.
+      placeholder: "- [ ] AC-1: …"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in and what is out.
+      value: |
+        **In:**
+
+        **Out:**
+    validations:
+      required: true
+  - type: textarea
+    id: interfaces
+    attributes:
+      label: Interfaces
+      description: Files, modules, commands or APIs this task touches.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Issues that block this one (also add them as "blocked by"). Write "None" if there are none.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: Commands or checks that prove the acceptance criteria.
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: definition-of-done
+    attributes:
+      label: Definition of done
+      description: Checklist that must be complete before review.
+      value: |
+        - [ ] Pull request references this issue with `Closes <issue>` and changes nothing outside its scope.
+        - [ ] Every ambiguity was raised on this issue with `needs:human-decision`; nothing was guessed.
+        - [ ] No real patient data anywhere: synthetic data only.
+        - [ ] Progress notes and decisions are recorded as comments on this issue.
+    validations:
+      required: true
