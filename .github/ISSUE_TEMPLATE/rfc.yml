@@ -1,0 +1,40 @@
+name: RFC
+description: Propose a design decision. Only RFCs accepted by a human are authoritative.
+labels: ["type:rfc"]
+projects: ["isthmos/1"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: The decision proposed, in one paragraph.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: The problem it solves and who it affects.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The design, with fully and explicitly typed examples.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other options and why they were not chosen, with explicit criteria.
+    validations:
+      required: true
+  - type: textarea
+    id: unresolved-questions
+    attributes:
+      label: Unresolved questions
+      description: Write "None" if there are none.
+    validations:
+      required: true
