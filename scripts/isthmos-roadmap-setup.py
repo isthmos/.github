@@ -31,9 +31,10 @@ Usage
   python3 isthmos-roadmap-setup.py                      # create what is missing
   python3 isthmos-roadmap-setup.py --update KEY[,KEY…]  # re-render existing issues
 
---update rewrites the title, body and milestone of the named issues from ITEMS,
-sets Executor, Size and Priority (never Status) and adds missing "blocked by"
-links. Use it after changing an existing item here.
+--update rewrites the title, body and milestone of the named issues from ITEMS
+(ALL = every existing issue), sets Executor, Size and Priority (never Status),
+adds missing "blocked by" links and removes links to other keyed issues that
+ITEMS no longer lists. Use it after changing an existing item here.
 """
 
 import json
@@ -1113,6 +1114,8 @@ def add_to_project(number, project_id, field_map):
 def update_issues(keys):
     print("==> Update existing issues")
     index = {item["key"]: item for item in ITEMS}
+    if keys == ["ALL"]:
+        keys = [item["key"] for item in ITEMS]
     unknown = [key for key in keys if key not in index]
     if unknown:
         sys.exit(f"Unknown keys: {', '.join(unknown)}")
@@ -1120,6 +1123,9 @@ def update_issues(keys):
     for item in ITEMS:
         if item["key"] in existing:
             item["number"] = existing[item["key"]][1]
+    keyed = {(repo, number): key for key, (repo, number) in existing.items()}
+    if keys == [item["key"] for item in ITEMS]:
+        keys = [key for key in keys if "number" in index[key]]
     missing = [key for key in keys if "number" not in index[key]]
     if missing:
         sys.exit(f"Not created yet (run without --update first): {', '.join(missing)}")
@@ -1132,8 +1138,13 @@ def update_issues(keys):
         repo = (content.get("repository") or "").split("/")[-1]
         project_item[(repo, content.get("number"))] = entry["id"]
 
+    ids = {}
+
     def db_id(item):
-        return int(gh("api", f"repos/{ORG}/{item['repo']}/issues/{item['number']}", "--jq", ".id"))
+        if item["key"] not in ids:
+            ids[item["key"]] = int(gh("api", f"repos/{ORG}/{item['repo']}/issues/{item['number']}",
+                                      "--jq", ".id"))
+        return ids[item["key"]]
 
     for key in keys:
         item = index[key]
@@ -1149,8 +1160,20 @@ def update_issues(keys):
             if entry and field and option:
                 gh("project", "item-edit", "--id", entry, "--project-id", project_id,
                    "--field-id", field["id"], "--single-select-option-id", option)
-        linked = {issue["id"] for issue in gh_json(
-            "api", f"repos/{target}/issues/{item['number']}/dependencies/blocked_by") or []}
+        current = gh_json("api", f"repos/{target}/issues/{item['number']}/dependencies/blocked_by") or []
+        linked = {issue["id"] for issue in current}
+        for issue in current:
+            repo = issue["repository_url"].rsplit("/", 1)[-1]
+            old_key = keyed.get((repo, issue["number"]))
+            if old_key and old_key not in item["blocked_by"]:
+                result = subprocess.run(
+                    ["gh", "api", "-X", "DELETE",
+                     f"repos/{target}/issues/{item['number']}/dependencies/blocked_by/{issue['id']}"],
+                    capture_output=True, text=True)
+                if result.returncode != 0:
+                    warn(f"could not remove {key} <- {old_key} ({result.stderr.strip()[:120]})")
+                else:
+                    print(f"    removed {key} <- {old_key}")
         for blocker_key in item["blocked_by"]:
             blocker_id = db_id(index[blocker_key])
             if blocker_id in linked:
