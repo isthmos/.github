@@ -1,36 +1,41 @@
 #!/usr/bin/env python3
 """
-Isthmos — roadmap schedule for 2027.
+Isthmos — roadmap schedule.
 
-Spreads the roadmap tasks defined in isthmos-roadmap-setup.py over 2027 and
+Spreads the roadmap tasks defined in isthmos-roadmap-setup.py over time and
 writes the result to GitHub:
-  * project date fields "Start date" and "Target date" on every item
+  * project date fields "Start date" and "Target date" on every open item
     (epics span their tasks)
-  * milestone due dates in every repository
+  * milestone due dates in every repository (the Friday of the week in which
+    the milestone's last task ends)
 
-Planning assumptions (change them here and re-run):
-  * human capacity: about 5 hours per week for review, RFC acceptance and
-    decisions, with agents (Claude, Codex) doing the implementation
-  * at most LANES tasks in flight at the same time
-  * each milestone has a fixed window; task durations scale with Size so
-    that the milestone's tasks fit in its window
-  * durations are business days (Size weight x a per-milestone factor);
-    a task starts the business day after every task that blocks it ends
-  * tasks in FIRST (what blocks the compiler work, and the critical path to
-    the type system chapter) take the lanes before the rest, always after
-    their blockers
-  * SCHEDULE_IN lets an epic's tasks run in an earlier window while keeping
-    their milestone
-  * human review capacity: at most REVIEWS_PER_WEEK agent pull requests are
-    reviewed per week; a task ends on the day its review fits
-  * DECISION_MARGIN gives the human business days to decide on the RFCs that
-    block the critical path; the drafting lane is freed when the draft is
-    done, but dependents wait for the decision
+Planning model (change the constants here and re-run):
+  * Pace, not windows: every milestone has a fixed pace (business days per
+    size unit, PACE). A milestone starts on its planned start (EARLIEST) or the
+    Monday after the previous milestone ends, whichever is later, and ends when
+    its last task ends. Work is never compressed to fit a date; late work moves
+    the following milestones.
+  * Agents: at most LANES agent tasks in flight at the same time.
+  * The human: HUMAN_SLOTS_PER_WEEK slots a week (about 5 hours). Reviewing an
+    agent pull request takes REVIEW_SLOTS (RFC pull requests take more), and a
+    Human task takes HUMAN_TASK_SLOTS by size. An agent task ends on the day its
+    review fits; a Human task ends on the Friday of the week its last slot fits.
+  * DECISION_MARGIN: business days for the human decision after the review of
+    an RFC on the critical path; dependents wait for it.
+  * Items already Done in the project are left out: they take no lane and no
+    slot, keep their dates, and never block anything.
+  * FIRST: what blocks the compiler work, and the critical path to the type
+    system chapter, takes the lanes before the rest, always after its blockers.
+  * SCHEDULE_IN: an epic's tasks are scheduled with an earlier milestone while
+    keeping their own milestone.
+  * NOT_BEFORE: tasks that cannot start before a given date.
+  * Durations are business days; a task starts the business day after every
+    task that blocks it ends.
 
 Usage
-  python3 isthmos-roadmap-schedule.py            # print the plan only
-  python3 isthmos-roadmap-schedule.py --apply    # write it to GitHub
-  python3 isthmos-roadmap-schedule.py --reviews 3 --margin 5   # try other values
+  python3 isthmos-roadmap-schedule.py               # print the plan only (reads GitHub)
+  python3 isthmos-roadmap-schedule.py --apply       # write it to GitHub
+  python3 isthmos-roadmap-schedule.py --slots 4 --margin 3   # try other values
 
 Safe to re-run: every value is set, never appended.
 """
@@ -52,16 +57,29 @@ DAY = dt.date.fromisoformat
 LANES = 2
 SIZE_WEIGHT = {"XS": 0.5, "S": 1, "M": 3, "L": 6}
 
-# Milestone windows: (first Monday, last Friday). Work is proportional to the
-# summed task weight; the last weeks of December are buffer.
-WINDOWS = {
-    "Foundations": (DAY("2027-01-04"), DAY("2027-03-05")),
-    "v0.1.0-alpha": (DAY("2027-03-08"), DAY("2027-07-30")),
-    "v0.2.0-alpha": (DAY("2027-08-02"), DAY("2027-09-24")),
-    "v0.3.0-alpha": (DAY("2027-09-27"), DAY("2027-12-10")),
+MILESTONES = ["Foundations", "v0.1.0-alpha", "v0.2.0-alpha", "v0.3.0-alpha"]
+
+# Planned first day of each milestone; the actual start can only be later.
+EARLIEST = {
+    "Foundations": DAY("2027-01-04"),
+    "v0.1.0-alpha": DAY("2027-03-08"),
+    "v0.2.0-alpha": DAY("2027-08-02"),
+    "v0.3.0-alpha": DAY("2027-09-27"),
 }
 
-# Scheduled first inside their window, in this order (decision of 2026-12-09):
+# Business days per size unit (M = 3 units, L = 6).
+PACE = {"Foundations": 2.0, "v0.1.0-alpha": 2.1, "v0.2.0-alpha": 2.1, "v0.3.0-alpha": 3.0}
+
+# The human's weekly capacity, in slots of about 1.5 to 2 hours (5 hours a week).
+HUMAN_SLOTS_PER_WEEK = 3
+REVIEW_SLOTS = {"default": 1, "type:rfc": 2}          # per agent pull request
+HUMAN_TASK_SLOTS = {"XS": 1, "S": 2, "M": 3, "L": 6}  # per Human task
+
+# Business days for the human decision after the review of a critical-path RFC.
+DECISION_MARGIN = {"R-PROCESS": 5, "R-COMPLANG": 5, "R-RUSTV01": 5, "R-HEALTHPRIM": 5,
+                   "R-RUSTV02": 5}
+
+# Scheduled first inside their milestone, in this order (decision of 2026-12-09):
 # the RFC chain and the Rust RFCs, then agent roles, protocol check, hooks,
 # distribution, test protection and the role files the compiler needs first;
 # the health-primitives RFC gates chapter 02. Everything else follows in ITEMS order.
@@ -69,22 +87,17 @@ FIRST = [
     "F-AGENTS", "S-OUTLINE", "S-MVP", "R-PROCESS", "R-BACKFILL", "S-TYPES",
     "R-COMPLANG", "R-RUSTV01",
     "A-ROLES", "A-PROTOCHECK", "A-PUSHGUARD", "A-DISTRIB", "A-QAGUARD",
-    "A-ROLE-ORCH", "A-ROLE-GRAMMAR", "A-ADVISORS", "R-HEALTHPRIM",
+    "A-ROLE-ORCH", "A-ROLE-GRAMMAR", "A-RECAL", "A-ADVISORS", "R-HEALTHPRIM",
 ]
 
-# Epic -> window its tasks are scheduled in (their milestone does not change).
+# Epic -> milestone its tasks are scheduled with (their milestone does not change).
 # The health specification (isthmos/spec#29) must be finished before the FHIR
 # implementation (isthmos/isthmos#57) starts.
 SCHEDULE_IN = {"E-SPEC03": "v0.2.0-alpha"}
 
-# Agent pull requests the human can review per week (about 5 hours a week).
-# None means unlimited. Override with --reviews N (0 = unlimited).
-REVIEWS_PER_WEEK = 3
-
-# Business days for the human decision after an RFC draft is ready, for RFCs on
-# the critical path. Override every value with --margin N.
-DECISION_MARGIN = {"R-PROCESS": 5, "R-COMPLANG": 5, "R-RUSTV01": 5, "R-HEALTHPRIM": 5,
-                   "R-RUSTV02": 5}
+# Tasks that cannot start before a date (decision of 2026-12-10: recalibrate the
+# schedule after 6 weeks of Foundations).
+NOT_BEFORE = {"A-RECAL": DAY("2027-02-15")}
 
 DATE_FIELDS = ["Start date", "Target date"]
 
@@ -105,42 +118,39 @@ def add_business_days(start, days):
     return end
 
 
-def review_day(day, reviews):
-    """First business day from `day` whose week still has review capacity."""
-    if REVIEWS_PER_WEEK is None:
-        return day
-    while reviews.get(day.isocalendar()[:2], 0) >= REVIEWS_PER_WEEK:
-        day += dt.timedelta(days=7 - day.weekday())        # next Monday
-    week = day.isocalendar()[:2]
-    reviews[week] = reviews.get(week, 0) + 1
-    return day
+def monday(day):
+    return day - dt.timedelta(days=day.weekday())
 
 
-def simulate(tasks, index, window_start, days_per_unit):
-    """List-schedule tasks on LANES lanes; durations in business days.
+def friday(day):
+    return monday(day) + dt.timedelta(days=4)
 
-    A task's end is when it is done for the human: its review fits in a week
-    with capacity (agent tasks) and, for critical RFCs, the decision margin
-    has passed. Its lane is free again as soon as the work itself is done.
-    """
-    lanes = [window_start] * LANES
-    reviews = {}
-    for task in tasks:                                   # tasks come in topological order
-        ready = window_start
-        for key in task["blocked_by"]:
-            blocker = index[key]
-            if blocker["kind"] != "epic" and blocker.get("end"):
-                ready = max(ready, next_business_day(blocker["end"]))
-        lane = min(range(LANES), key=lambda n: max(lanes[n], ready))
-        start = max(lanes[lane], ready)
-        days = max(2, round(SIZE_WEIGHT[task["size"]] * days_per_unit))
-        work_end = add_business_days(start, days)
-        end = review_day(work_end, reviews) if task["executor"] == "Agent" else work_end
-        margin = DECISION_MARGIN.get(task["key"], 0)
-        if margin:
-            end = add_business_days(next_business_day(end), margin)
-        task["start"], task["end"] = start, end
-        lanes[lane] = next_business_day(work_end)
+
+def week(day):
+    return day.isocalendar()[:2]
+
+
+class Human:
+    """Weekly slot ledger for the one human who reviews and decides."""
+
+    def __init__(self, slots_per_week):
+        self.slots_per_week = slots_per_week
+        self.used = {}
+
+    def take(self, day, slots):
+        """Take `slots` from the week of `day` onwards; return the day the last one is taken
+        (`day` itself in its own week, a Monday in a later week)."""
+        last = day
+        while slots > 0:
+            free = self.slots_per_week - self.used.get(week(day), 0)
+            if free > 0:
+                taken = min(free, slots)
+                self.used[week(day)] = self.used.get(week(day), 0) + taken
+                slots -= taken
+                last = day
+            if slots > 0:
+                day = monday(day) + dt.timedelta(days=7)
+        return last
 
 
 def window_of(item):
@@ -165,47 +175,100 @@ def priority_order(items):
     return order
 
 
-def schedule():
+def review_slots(item):
+    return REVIEW_SLOTS["type:rfc"] if "type:rfc" in item["labels"] else REVIEW_SLOTS["default"]
+
+
+def schedule(done_keys):
+    """Place every open task; fill item['start'] and item['end'] and return milestone spans."""
     index = {item["key"]: item for item in ITEMS}
-    tasks = [item for item in priority_order(ITEMS) if item["kind"] != "epic"]
-    for milestone, (first, last) in WINDOWS.items():
+    tasks = [item for item in priority_order(ITEMS)
+             if item["kind"] != "epic" and item["key"] not in done_keys]
+    human = Human(HUMAN_SLOTS_PER_WEEK)
+    spans, previous_end = {}, None
+    for milestone in MILESTONES:
+        first = EARLIEST[milestone]
+        if previous_end:
+            first = max(first, monday(previous_end) + dt.timedelta(days=7))
+        lanes = [first] * LANES
         group = [task for task in tasks if window_of(task) == milestone]
-        best = None
-        for tenth in range(5, 101):                      # 0.5 to 10 business days per unit
-            simulate(group, index, first, tenth / 10)
-            if max(task["end"] for task in group) <= last:
-                best = tenth / 10
-        if best is None:
-            sys.exit(f"{milestone}: tasks do not fit in the window")
-        simulate(group, index, first, best)
-        print(f"{milestone}: {best} business days per size unit")
+        for task in group:                                # topological order
+            ready = max(first, NOT_BEFORE.get(task["key"], first))
+            for key in task["blocked_by"]:
+                blocker = index[key]
+                if blocker["kind"] != "epic" and key not in done_keys:
+                    ready = max(ready, next_business_day(blocker["end"]))
+            if task["executor"] == "Human":
+                start = ready
+                end = friday(human.take(start, HUMAN_TASK_SLOTS[task["size"]]))
+            else:
+                lane = min(range(LANES), key=lambda n: max(lanes[n], ready))
+                start = max(lanes[lane], ready)
+                days = max(2, round(SIZE_WEIGHT[task["size"]] * PACE[milestone]))
+                work_end = add_business_days(start, days)
+                lanes[lane] = next_business_day(work_end)
+                end = max(work_end, human.take(work_end, review_slots(task)))
+            margin = DECISION_MARGIN.get(task["key"], 0)
+            if margin:
+                end = add_business_days(next_business_day(end), margin)
+            task["start"], task["end"] = start, end
+        previous_end = max(task["end"] for task in group)
+        spans[milestone] = (first, previous_end)
     for item in ITEMS:
         if item["kind"] == "epic":
             children = [task for task in tasks if task.get("parent") == item["key"]]
-            item["start"] = min(task["start"] for task in children)
-            item["end"] = max(task["end"] for task in children)
+            if children:
+                item["start"] = min(task["start"] for task in children)
+                item["end"] = max(task["end"] for task in children)
+    return spans, human
 
 
-def print_plan():
-    for milestone, (first, last) in WINDOWS.items():
-        group = [item for item in ITEMS if item["kind"] != "epic" and window_of(item) == milestone]
-        finish = max(item["end"] for item in group)
-        print(f"\n{milestone}: window {first} → {last}, last task ends {finish}")
+def done_items():
+    """Keys whose project Status is Done (read from GitHub)."""
+    existing = roadmap.existing_issues()
+    by_issue = {issue: key for key, issue in existing.items()}
+    projects = gh_json("project", "list", "--owner", ORG, "--format", "json")["projects"]
+    project = next(p for p in projects if p["title"] == roadmap.PROJECT)
+    listing = gh_json("project", "item-list", str(project["number"]), "--owner", ORG,
+                      "--format", "json", "--limit", "500")["items"]
+    done = set()
+    for entry in listing:
+        content = entry.get("content") or {}
+        repo = (content.get("repository") or "").split("/")[-1]
+        key = by_issue.get((repo, content.get("number")))
+        if key and entry.get("status") == "Done":
+            done.add(key)
+    return done
+
+
+def print_plan(spans, human, done_keys):
+    print(f"Done, left out: {', '.join(sorted(done_keys)) or 'none'}")
+    for milestone in MILESTONES:
+        first, last = spans[milestone]
+        print(f"\n{milestone}: {first} → {last} (due {friday(last)}), "
+              f"pace {PACE[milestone]} days per size unit")
+        group = [item for item in ITEMS if item["kind"] != "epic" and item.get("start")
+                 and window_of(item) == milestone]
         for item in sorted(group, key=lambda entry: (entry["start"], entry["key"])):
+            who = "H" if item["executor"] == "Human" else " "
             note = "" if item["milestone"] == milestone else f"  [milestone {item['milestone']}]"
-            print(f"  {item['start']} → {item['end']}  {item['size']:>2}  {item['key']:<14} {item['title']}{note}")
+            print(f"  {item['start']} → {item['end']}  {item['size']:>2} {who} "
+                  f"{item['key']:<16} {item['title']}{note}")
+    full = sum(1 for used in human.used.values() if used >= HUMAN_SLOTS_PER_WEEK)
+    print(f"\nHuman: {len(human.used)} weeks with work, {full} of them at full capacity "
+          f"({HUMAN_SLOTS_PER_WEEK} slots a week)")
 
 # ------------------------------------------------------------------ apply
 
-def apply():
+def apply(spans, done_keys):
     print("==> Milestone due dates")
     for repo in REPOS:
         milestones = gh_json("api", f"repos/{ORG}/{repo}/milestones?state=all&per_page=100")
         for milestone in milestones:
-            window = WINDOWS.get(milestone["title"])
-            if window:
+            span = spans.get(milestone["title"])
+            if span:
                 gh("api", "-X", "PATCH", f"repos/{ORG}/{repo}/milestones/{milestone['number']}",
-                   "-f", f"due_on={window[1].isoformat()}T23:59:59Z", "--silent")
+                   "-f", f"due_on={friday(span[1]).isoformat()}T23:59:59Z", "--silent")
         print(f"    {repo} ok")
 
     print("==> Project date fields")
@@ -232,18 +295,22 @@ def apply():
         item_id[(repo, content.get("number"))] = entry["id"]
 
     existing = roadmap.existing_issues()
-    missing = 0
+    dated = skipped = 0
     for item in ITEMS:
+        if item["key"] in done_keys or not item.get("start"):
+            skipped += 1
+            continue
         repo_number = existing.get(item["key"])
         project_item = item_id.get(repo_number) if repo_number else None
         if not project_item:
             roadmap.warn(f"{item['key']} not found in the project; skipped")
-            missing += 1
+            skipped += 1
             continue
         for name, value in (("Start date", item["start"]), ("Target date", item["end"])):
             gh("project", "item-edit", "--id", project_item, "--project-id", project_id,
                "--field-id", field_id[name], "--date", value.isoformat())
-    print(f"    ok ({len(ITEMS) - missing} items dated, {missing} skipped)")
+        dated += 1
+    print(f"    ok ({dated} items dated, {skipped} skipped: Done or not in the project)")
 
 
 def option(name):
@@ -256,11 +323,12 @@ def option(name):
 
 
 if __name__ == "__main__":
-    if option("--reviews") is not None:
-        REVIEWS_PER_WEEK = option("--reviews") or None
+    if option("--slots") is not None:
+        HUMAN_SLOTS_PER_WEEK = option("--slots")
     if option("--margin") is not None:
         DECISION_MARGIN = {key: option("--margin") for key in DECISION_MARGIN}
-    schedule()
-    print_plan()
+    done = done_items()
+    plan_spans, plan_human = schedule(done)
+    print_plan(plan_spans, plan_human, done)
     if "--apply" in sys.argv:
-        apply()
+        apply(plan_spans, done)

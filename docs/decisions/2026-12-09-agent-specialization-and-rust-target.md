@@ -14,7 +14,7 @@ the issues and accepted RFCs win on any difference (AGENTS.md §1).
 | D3 Cross-model review | Claude ↔ Codex review before human review, triggered by hand for now; recorded in the PR body. |
 | D4 Enforcement | Free plan: no branch protection on private repositories. CI checks, plus a Claude Code PreToolUse hook and a git pre-push hook that block pushes to `develop` and `main` and `gh pr merge`. Known limit: other agents (Codex) can use `git push --no-verify`. |
 | D5 Stage contracts | One RFC, "Compiler stage contracts". Principle: compiler passes are pure functions over a simple data representation, separate from the Langium AST. |
-| D6 Rust RFCs | RFC 0009 (isthmos/rfcs#7) decides only the compiler and LSP implementation language and blocks only C-SCAFFOLD. A second RFC covers the v0.1 mapping, runtime, cargo pipeline and diagnostics; it blocks the execution role and rfcs#8. A third covers the v0.2 mapping (inheritance, async) in milestone v0.2. The human leans toward TypeScript/Langium emitting Rust; the decision is taken in RFC 0009. |
+| D6 Rust RFCs | RFC 0009 (isthmos/rfcs#7) decides only the compiler and LSP implementation language and blocks only C-SCAFFOLD. A second RFC covers the v0.1 mapping, runtime, cargo pipeline and diagnostics; it blocks the execution role and rfcs#8. A third covers the v0.2 mapping (inheritance, async) in milestone v0.2. A fourth, "Diagnostics for generated Rust", is blocked by the v0.1 target RFC and blocks code generation (2026-12-10). The human leans toward TypeScript/Langium emitting Rust; the decision is taken in RFC 0009. |
 | rust-anything | Evaluated and rejected (2026-12-10): too young (created 2026-11-16, five major versions in under four weeks); Langium AST passes cannot be bridged function by function; equivalence only on recorded cases; MIT only; concentrated maintenance; its `setup` rewrites agent configuration. Principle kept: any future migration uses the golden and conformance suites as the equivalence oracle. |
 | D7 Orchestrator | May create Tasks only in Backlog; only humans move them to Ready. |
 | D8 Terminology | Sources and editions (SNOMED CT edition, ICD-10 WHO or national modification, ICD-11, LOINC version) stay open, to be resolved in the RFC that needs them. |
@@ -23,10 +23,13 @@ the issues and accepted RFCs win on any difference (AGENTS.md §1).
 | Protected tests | Structural rule: a PR that touches protected test paths cannot touch any other path. No role- or label-based exception, because a single shared account cannot verify them. |
 | [MINE] rule | Additions an agent makes on its own initiative are proposed and approved before they are applied on GitHub or committed (AGENTS.md §3.4, §7.6). First lesson learned, recorded on isthmos/.github#29. |
 | Priority | Lives only in the project field; issue bodies no longer repeat it. |
-| Schedule | Windows: Foundations 2027-01-04 → 03-05, v0.1 03-08 → 07-30, v0.2 08-02 → 09-24, v0.3 09-27 → 12-10. Compiler blockers first. The schedule models human review capacity and a decision margin for critical RFCs. |
+| Schedule | No fixed windows: each milestone has a pace (Foundations 2 business days per size unit) and later milestones move as needed. The human has 3 slots a week shared by reviews and Human tasks; 5 business days of decision margin on critical-path RFCs; Done items are left out. v0.3.0-alpha ends in January 2028 (accepted 2026-12-10). A recalibration task with the measured review velocity runs after 6 weeks of Foundations. |
+| Role distribution | Role files and subagents are copied to spec, rfcs and isthmos by each role task with the mechanism of the distribution task, and the drift check covers them. |
+| Advisory roles | Known limit: CI validates an advisory role by what the PR declares; one shared account cannot prove it. |
+| Code generation | The compiler scaffold no longer creates the runtime and code generation packages; code generation to Rust creates them after the v0.1 target RFC is accepted. |
 
 ## Pending human decision
 
-- Review capacity (`REVIEWS_PER_WEEK`) and decision margin (`DECISION_MARGIN`) values in
-  `scripts/isthmos-roadmap-schedule.py`.
+- Whether PR bodies keep the "Generated with Claude Code" line.
+- Whether project management moves from the public `.github` repository to a private one.
 - Terminology sources and editions (D8).
