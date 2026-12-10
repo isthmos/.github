@@ -26,6 +26,14 @@ Requirements
     (new issues are set to Backlog when that option exists)
 
 Safe to re-run: every issue carries a hidden key; existing ones are skipped.
+
+Usage
+  python3 isthmos-roadmap-setup.py                      # create what is missing
+  python3 isthmos-roadmap-setup.py --update KEY[,KEY…]  # re-render existing issues
+
+--update rewrites the title, body and milestone of the named issues from ITEMS,
+sets Executor, Size and Priority (never Status) and adds missing "blocked by"
+links. Use it after changing an existing item here.
 """
 
 import json
@@ -169,6 +177,121 @@ def task(key, repo, milestone, parent, title, labels, *, context, fr, ac,
 
 # ===================================================== Foundations
 
+# Agent specialization comes first: its tier-1 tasks block the compiler work,
+# and F-BOARD, S-OUTLINE and R-PROCESS depend on them (decisions of 2026-12-09).
+
+epic("E-AGENTSPEC", ".github", "Foundations",
+     "Epic: Agent specialization and learning loop", ["area:governance"],
+     goal="Agents work in specialized roles with role-specific instructions, independent tests and cross-model review, and every lesson learned becomes a CI check, a test or a rule.",
+     scope=["Agent roles and the `Agent role` project field",
+            "Distribution of AGENTS.md, CLAUDE.md, issue forms, PR template and hooks to every repository, guarded by a CI drift check",
+            "Role instructions and Claude Code subagents",
+            "Local push guards and CI enforcement (the Free plan has no branch protection on private repositories)",
+            "Protection of conformance tests, cross-model review, stage contracts, learning and pruning loop"],
+     exit_criteria=["Every active role has an instruction file and a subagent",
+                    "Every repository carries the synced contract and CI fails on drift",
+                    "CI rejects a PR that breaks an automatable protocol rule",
+                    "A first lesson has gone through the loop end to end"])
+
+task("A-ROLES", ".github", "Foundations", "E-AGENTSPEC",
+     "Define agent roles and add the Agent role field to the project", ["type:chore", "area:governance"],
+     executor="Human", size="S", priority="High",
+     context="All agents are generalists today; Executor only separates Agent from Human. Roles per compiler stage let each agent load only the instructions, references and tests of its stage. Decisions of 2026-12-09: active roles orchestrator, grammar-parser, semantics-types, execution, qa-conformance and reviewer; advisory roles fhir and terminology (RFC drafts and reviews only, activated by A-ADVISORS for R-HEALTHPRIM); planned tooling-lsp and package-manager; openEHR excluded until an epic requires it. The orchestrator may create Tasks only in Backlog; only humans move them to Ready. Related: isthmos/.github#10 (board views by role).",
+     fr=["FR-1: `agents/roles/README.md` lists every role with kind (implementer, reviewer, advisory), purpose, owned paths, what it never does and status (active, advisory, planned, excluded).",
+         "FR-2: Single-select project field `Agent role` with one option per active role; advisory roles are added by A-ADVISORS.",
+         "FR-3: `scripts/isthmos-roadmap-setup.py` declares the field and a role per Task and sets it idempotently.",
+         "FR-4: The orchestrator's permission is recorded: it creates Tasks only in Backlog."],
+     nfr=["NFR-1: Roles are added or removed only through `agents/roles/README.md` and the setup script, never by hand on the board."],
+     ac=["AC-1: `gh project field-list 1 --owner isthmos` shows `Agent role` with exactly the active roles.",
+         "AC-2: Running the setup script twice leaves the same field values.",
+         "AC-3: `agents/roles/README.md` lists every role with owned paths and what it never does."],
+     scope_out=["Role instruction files (A-ROLEDOCS)", "Board views (isthmos/.github#10)"],
+     interfaces=["agents/roles/README.md", "scripts/isthmos-roadmap-setup.py", "Project 1 fields"],
+     verify="gh project field-list 1 --owner isthmos --format json --jq '.fields[] | select(.name==\"Agent role\")'\npython3 scripts/isthmos-roadmap-setup.py && python3 scripts/isthmos-roadmap-setup.py")
+
+task("A-PROTOCHECK", ".github", "Foundations", "E-AGENTSPEC",
+     "Enforce protocol rules in CI with a reusable workflow", ["type:chore", "area:ci"],
+     size="M", priority="High",
+     context="The organization is on the Free plan: private repositories have no branch protection or rulesets (the API answers 403), so CI is the only automated guard (decision of 2026-12-09). One reusable workflow serves every repository instead of one copy per check.",
+     fr=["FR-1: Reusable workflow `.github/workflows/protocol-check.yml` in isthmos/.github, called on `pull_request` from every repository.",
+         "FR-2: Core checks: the PR body has `Closes`, an `Agent role:` line, an Agents section and a Lessons learned section; further checks (drift, protected paths, advisory-role paths) are added by the tasks that need them.",
+         "FR-3: Each failure names the AGENTS.md rule it enforces."],
+     nfr=["NFR-1: Runs in under 1 minute.",
+          "NFR-2: No third-party actions except `actions/checkout`, pinned by commit SHA."],
+     ac=["AC-1: A PR without `Closes` fails with a message citing AGENTS.md §3.",
+         "AC-2: The workflow can be called from a private repository of the organization on the Free plan (verify; not checked yet)."],
+     scope_out=["Build and test CI (C-CI)"],
+     interfaces=[".github/workflows/protocol-check.yml", ".github/workflows/protocol.yml in each repository"],
+     verify="Open a throwaway draft PR in isthmos/spec without `Closes`, check the failure, close it.")
+
+task("A-PUSHGUARD", ".github", "Foundations", "E-AGENTSPEC",
+     "Block pushes to develop and main with a Claude Code hook and a git pre-push hook", ["type:chore", "area:ci", "area:security"],
+     size="M", priority="High",
+     context="Without branch protection, nothing enforces AGENTS.md §7.1 (never push to main or develop). Decision of 2026-12-09: a Claude Code PreToolUse hook stops Claude before the command runs; a git pre-push hook stops any agent (Codex included) and any human.",
+     fr=["FR-1: `.githooks/pre-push` rejects a push when any remote ref received on stdin is `refs/heads/develop` or `refs/heads/main` (covers deletion, force push and `HEAD:develop`), citing AGENTS.md §7.1.",
+         "FR-2: `.claude/settings.json` (project settings, committed) runs `.claude/hooks/block-protected-push.sh` on PreToolUse for Bash and denies: pushes to develop or main (explicit, or without refspec while on those branches); `git push --all` or `--mirror`; `--no-verify`; changes to `core.hooksPath`.",
+         "FR-3: The same hook denies `gh pr merge` and merges through `gh api`, because agents never merge (AGENTS.md §3.9).",
+         "FR-4: Setup step documented in the README and AGENTS.md §3: `git config core.hooksPath .githooks`; the Claude Code hook warns when it is not set.",
+         "FR-5: Both hooks are part of the synced set distributed by A-DISTRIB."],
+     nfr=["NFR-1: POSIX sh and git only; `jq` only if the Claude Code hook input requires it, documented as a prerequisite.",
+          "NFR-2: No bypass variable an agent could set; humans push releases through merged PRs on GitHub."],
+     ac=["AC-1: `tests/hooks/test-pre-push.sh` passes: push to develop, push to main and deleting develop are rejected; push to `feature/issue-1-x` is allowed.",
+         "AC-2: `tests/hooks/test-claude-hook.sh` passes with sample hook input for every FR-2 and FR-3 case and an allowed feature-branch push.",
+         "AC-3: In a real Claude Code session, `git push origin develop` is denied with the §7.1 message."],
+     scope_out=["Server-side protection (not available on the Free plan)", "Detecting direct pushes after the fact"],
+     interfaces=[".githooks/pre-push", ".claude/settings.json", ".claude/hooks/block-protected-push.sh", "tests/hooks/*"],
+     verify="sh tests/hooks/test-pre-push.sh && sh tests/hooks/test-claude-hook.sh")
+
+task("A-DISTRIB", ".github", "Foundations", "E-AGENTSPEC",
+     "Distribute AGENTS.md, CLAUDE.md, issue forms, PR template and hooks to every repository", ["type:chore", "area:governance", "area:ci"],
+     size="M", priority="High", blocked_by=["A-PROTOCHECK", "A-PUSHGUARD"],
+     context="Claude Code and Codex read the instructions of the repository they work in, and Claude Code reads CLAUDE.md, not AGENTS.md. The private repositories do not inherit the organization's issue forms (GraphQL `issueTemplates` is empty in isthmos/spec). Decision of 2026-12-09: no GitHub App and no secrets; copies are updated by normal PRs and a CI drift check detects differences.",
+     fr=["FR-1: `spec`, `rfcs` and `isthmos` each have an AGENTS.md made of a common block between markers (`<!-- BEGIN isthmos contract: synced from isthmos/.github, do not edit -->` … `<!-- END isthmos contract -->`) followed by a repository-specific section.",
+         "FR-2: Each repository has a CLAUDE.md containing only `@AGENTS.md`.",
+         "FR-3: Each repository receives copies of `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md`, `.githooks/pre-push`, `.claude/settings.json` and `.claude/hooks/*`.",
+         "FR-4: A drift step in the protocol check fails when a synced file differs from isthmos/.github@develop, reading the public repository without a token, and prints the diff and the fix.",
+         "FR-5: This task replaces the 'Copy AGENTS.md and CLAUDE.md' requirements formerly in S-OUTLINE, R-PROCESS and C-SCAFFOLD."],
+     nfr=["NFR-1: No secrets and no GitHub App."],
+     ac=["AC-1: GraphQL `issueTemplates` returns the forms in spec, rfcs and isthmos.",
+         "AC-2: Editing the synced block by hand in a repository makes the drift check fail.",
+         "AC-3: Changing the common block in .github makes the drift check fail elsewhere until the copy PRs merge.",
+         "AC-4: In each repository Claude Code shows AGENTS.md loaded through CLAUDE.md."],
+     scope_out=["Automatic synchronization", "Nested per-package AGENTS.md (A-ROLEDOCS and C-SCAFFOLD)"],
+     interfaces=["AGENTS.md, CLAUDE.md, .github/**, .githooks/**, .claude/** in each repository", "drift step of .github/workflows/protocol-check.yml"],
+     verify="for r in spec rfcs isthmos; do gh api graphql -f query=\"{repository(owner:\\\"isthmos\\\",name:\\\"$r\\\"){issueTemplates{name}}}\"; done")
+
+task("A-QAGUARD", ".github", "Foundations", "E-AGENTSPEC",
+     "Protect conformance tests from implementing agents", ["type:chore", "area:ci"],
+     size="M", priority="High", blocked_by=["A-ROLES", "A-PROTOCHECK"],
+     context="An agent that can edit the tests can make them pass by changing them. Only qa-conformance writes golden and conformance tests. Without branch protection the guard is a CI check. The role is read from the `Agent role:` line of the PR body, since every agent uses the same GitHub account.",
+     fr=["FR-1: Each repository declares its protected paths in `.github/protected-paths.txt` (for isthmos: `tests/conformance/**`, `tests/golden/**`).",
+         "FR-2: The protocol check fails a PR touching a protected path unless its role is `qa-conformance`, or a human authored it and labeled it `qa:approved`.",
+         "FR-3: AGENTS.md §5 gains the trigger 'a protected test looks wrong': apply the stop rule, never edit the test."],
+     nfr=["NFR-1: No paid GitHub features."],
+     ac=["AC-1: A throwaway PR with role `execution` touching `tests/golden/` fails.",
+         "AC-2: The same PR with role `qa-conformance` passes."],
+     scope_out=["Writing the tests"],
+     interfaces=[".github/protected-paths.txt", ".github/workflows/protocol-check.yml", "AGENTS.md §5 and §7"],
+     verify="Open a throwaway draft PR in isthmos/isthmos touching tests/golden/, check the failure, close it.")
+
+task("A-ROLEDOCS", ".github", "Foundations", "E-AGENTSPEC",
+     "Write role-specific instructions and Claude Code subagents", ["type:docs", "area:governance"],
+     size="L", priority="High", blocked_by=["A-ROLES", "A-DISTRIB"],
+     context="A role exists only once it has instructions: reference material, conventions, owned files, tests it must pass and what it never does. Instructions are tool-neutral; the Claude Code subagent is a thin wrapper.",
+     fr=["FR-1: `agents/roles/<role>.md` for orchestrator, grammar-parser, semantics-types, execution, qa-conformance and reviewer, with sections Purpose, Reference material (pinned versions), Owns (paths), Must pass (commands), Never, Stop triggers.",
+         "FR-2: `.claude/agents/<role>.md` per active role: frontmatter (`name`, `description`, `tools`) and a body that tells the agent to read `agents/roles/<role>.md`, without duplicating it.",
+         "FR-3: The content of nested per-package AGENTS.md files (with a CLAUDE.md importing them) for packages owned by a single role; C-SCAFFOLD creates them once the packages exist.",
+         "FR-4: The execution role targets Rust as defined by the accepted RFC 0009 (isthmos/rfcs#7); its file is written only after that RFC is accepted. The other roles do not wait.",
+         "FR-5: Implementer roles list owned paths; reviewer owns none and only comments."],
+     nfr=["NFR-1: Each role file has at most 80 lines; the common AGENTS.md at most 200.",
+          "NFR-2: No rule appears in both the common contract and a role file."],
+     ac=["AC-1: Every active role has both files and its subagent appears in Claude Code `/agents`.",
+         "AC-2: Line limits are met (`wc -l`).",
+         "AC-3: Whether Codex has an equivalent of subagents is checked against current Codex documentation and recorded on this issue."],
+     scope_out=["Advisory roles (A-ADVISORS)", "Planned roles", "Packages that do not exist yet"],
+     interfaces=["agents/roles/*.md", ".claude/agents/*.md"],
+     verify="wc -l AGENTS.md agents/roles/*.md")
+
 epic("E-FOUND", ".github", "Foundations",
      "Epic: Project foundations and agent protocol", ["area:governance"],
      goal="Give humans and agents one shared, written way of working before any code is written.",
@@ -217,11 +340,13 @@ task("F-AGENTS", ".github", "Foundations", "E-FOUND",
 
 task("F-BOARD", ".github", "Foundations", "E-FOUND",
      "Configure the Isthmos Roadmap project board", ["type:chore", "area:governance"],
-     executor="Human", size="S", priority="High",
+     executor="Human", size="S", priority="High", blocked_by=["A-ROLES"],
      context="The project is the work queue for agents and humans.",
      fr=["FR-1: Status options: Backlog, Ready, In progress, In review, Blocked, Done.",
          "FR-2: Views: Board by Status (Tasks only), Table grouped by Milestone, Roadmap by Milestone, 'Agent queue' filtered to Status=Ready and Executor=Agent.",
-         "FR-3: Workflows: item closed sets Status=Done; pull request merged sets Status=Done."],
+         "FR-3: Workflows: item closed sets Status=Done; pull request merged sets Status=Done.",
+         "FR-4: The Roadmap view uses the Start date and Target date fields.",
+         "FR-5: The Agent queue view is grouped by the `Agent role` field (created by A-ROLES)."],
      ac=["AC-1: The four views exist and the Agent queue shows only Ready agent tasks."])
 
 task("F-GOVERNANCE", ".github", "Foundations", "E-FOUND",
@@ -248,16 +373,14 @@ epic("E-SPECBASE", "spec", "Foundations",
      exit_criteria=["README table of contents with all chapters", "Merged MVP scope document"])
 
 task("S-OUTLINE", "spec", "Foundations", "E-SPECBASE",
-     "Create specification structure, conventions and AGENTS.md", ["type:spec"],
-     size="S", priority="High", blocked_by=["F-AGENTS"],
-     context="The specification is the output of issues, one Markdown file per chapter.",
+     "Create specification structure and conventions", ["type:spec"],
+     size="S", priority="High", blocked_by=["F-AGENTS", "A-DISTRIB"],
+     context="The specification is the output of issues, one Markdown file per chapter. AGENTS.md and CLAUDE.md are distributed by A-DISTRIB.",
      fr=["FR-1: README.md with purpose, status and a table of contents.",
          "FR-2: Chapter files (headings only): 01-lexical-structure, 02-types, 03-operators-and-control-flow, 04-functions, 05-errors-and-contracts, 06-modules, 07-testing, 08-classes, 09-concurrency, 10-standard-namespaces, 11-audit-provenance-consent, 12-packages, 13-authorization, 14-data-access.",
-         "FR-3: CONVENTIONS.md: code examples always fully typed, no single-letter identifiers, English keywords, RFC 2119 wording.",
-         "FR-4: Copy AGENTS.md and CLAUDE.md from the .github repository."],
-     ac=["AC-1: All 14 chapter files exist and are linked from README.md.",
-         "AC-2: AGENTS.md is identical to the one in .github."],
-     interfaces=["README.md", "CONVENTIONS.md", "chapters/*.md", "AGENTS.md", "CLAUDE.md"])
+         "FR-3: CONVENTIONS.md: code examples always fully typed, no single-letter identifiers, English keywords, RFC 2119 wording."],
+     ac=["AC-1: All 14 chapter files exist and are linked from README.md."],
+     interfaces=["README.md", "CONVENTIONS.md", "chapters/*.md"])
 
 task("S-MVP", "spec", "Foundations", "E-SPECBASE",
      "Define the v0.1.0-alpha language subset", ["type:spec"],
@@ -276,14 +399,13 @@ epic("E-RFC", "rfcs", "Foundations",
 
 task("R-PROCESS", "rfcs", "Foundations", "E-RFC",
      "Define RFC process and template (RFC 0000)", ["type:rfc", "area:governance"],
-     size="S", priority="High", blocked_by=["F-AGENTS"],
-     context="RFCs are the only way to change language design. Agents may draft RFCs; only humans accept them.",
-     fr=["FR-1: 0000-rfc-process.md defines when an RFC is required (any change to syntax, semantics, standard namespaces, security model or runtime target) and when a normal issue is enough.",
+     size="S", priority="High", blocked_by=["F-AGENTS", "A-DISTRIB"],
+     context="RFCs are the only way to change language design. Agents may draft RFCs; only humans accept them. AGENTS.md and CLAUDE.md are distributed by A-DISTRIB.",
+     fr=["FR-1: 0000-rfc-process.md defines when an RFC is required (any change to syntax, semantics, standard namespaces, security model, runtime target or compiler stage contracts) and when a normal issue is enough.",
          "FR-2: template.md with sections: Summary, Motivation, Design, Examples (fully typed), Alternatives, Unresolved questions, Decision.",
-         "FR-3: States: Draft, Discussion, Accepted, Rejected, Implemented; README.md index table.",
-         "FR-4: Copy AGENTS.md and CLAUDE.md from the .github repository."],
+         "FR-3: States: Draft, Discussion, Accepted, Rejected, Implemented; README.md index table."],
      ac=["AC-1: README.md lists RFC 0000 with status Accepted after human approval."],
-     interfaces=["README.md", "template.md", "text/0000-rfc-process.md", "AGENTS.md", "CLAUDE.md"])
+     interfaces=["README.md", "template.md", "text/0000-rfc-process.md"])
 
 task("R-BACKFILL", "rfcs", "Foundations", "E-RFC",
      "Record design decisions already taken as accepted RFCs", ["type:rfc"],
@@ -293,6 +415,68 @@ task("R-BACKFILL", "rfcs", "Foundations", "E-RFC",
          "FR-2: Each RFC includes at least one fully typed example and the alternatives that were rejected."],
      ac=["AC-1: Eight RFC files exist and are listed in the index."],
      interfaces=["text/0001-*.md … text/0008-*.md", "README.md"])
+
+task("R-RUNTIME", "rfcs", "Foundations", "E-RFC",
+     "RFC 0009: Rust compilation target", ["type:rfc", "area:runtime"],
+     size="M", priority="High", blocked_by=["R-PROCESS"],
+     context="Decision of 2026-12-09: Isthmos transpiles to Rust from the alpha onwards, replacing the earlier plan (TypeScript on Node.js for alpha, Rust for production). The human leans toward keeping the compiler and the LSP in TypeScript/Langium and emitting Rust, but the decision is taken in this RFC. It blocks the compiler scaffold and the execution role instructions.",
+     fr=["FR-1: Decide the implementation language of the compiler and the LSP, comparing on explicit criteria at least: (a) TypeScript/Langium emitting Rust; (b) a compiler written in Rust; (c) TypeScript/Langium now, incremental migration to Rust later with rust-anything (https://github.com/erkamyaman/rust-anything), using the golden and conformance suites as the equivalence oracle. Alternative (c) is evaluated, not adopted: the evaluation covers which parts are our own portable code and which depend on Langium, Chevrotain and the LSP libraries and would need a Rust replacement; the verification method the tool really uses (from its README, decision log and tests); and its risks as a dependency (maturity, license compatibility with Apache-2.0, maintenance). The decision is left to the human.",
+         "FR-2: Map every v0.1 construct to Rust: errors and raise / raises, require / ensure, collections, modules.",
+         "FR-3: Map the v0.2 constructs: single inheritance with extends, abstract and override (Rust has no inheritance); Task[T] / await and structured parallelism, including the async runtime. List every runtime dependency each choice adds (AGENTS.md §7.4).",
+         "FR-4: Runtime boundary: an `isthmos-runtime` crate, so the target can change without changing semantics; how `extern` becomes interop with crates instead of npm.",
+         "FR-5: Build pipeline: `isthmos run` and `isthmos test` invoke cargo; the Rust toolchain as a prerequisite; how the toolchain and dependencies are pinned and builds stay reproducible.",
+         "FR-6: Diagnostics: errors raised by rustc on generated code point back to `.isthmos` lines.",
+         "FR-7: List the roadmap issues to update once accepted, at least: C-SCAFFOLD (`codegen-ts` package), X-CODEGEN (`tsc --strict`, source maps), X-STDLIB, C-CI (Rust toolchain in CI)."],
+     nfr=["NFR-1: Generated code passes `cargo clippy -- -D warnings` (proposed; the RFC confirms or changes it).",
+          "NFR-2: Code generation is deterministic."],
+     ac=["AC-1: RFC merged with status Accepted after human approval.",
+         "AC-2: Fully typed Isthmos examples next to the expected Rust output for every FR-2 and FR-3 construct.",
+         "AC-3: The FR-1 comparison covers the three alternatives, including the rust-anything evaluation."],
+     interfaces=["text/0009-rust-target.md"])
+
+task("A-XREVIEW", ".github", "Foundations", "E-AGENTSPEC",
+     "Add the cross-model review rule", ["type:docs", "area:governance"],
+     size="XS", priority="Medium", blocked_by=["A-ROLES"],
+     context="A model reviewing its own work misses its own blind spots; a model from another provider reviews before the human. Every agent uses the same GitHub account, so the record lives in the PR. Decision of 2026-12-09: the review is triggered by hand for now. Minimum version (tier 2): the CI check moves to A-PROTOMATURE.",
+     fr=["FR-1: Every agent PR is reviewed, before `needs:review`, by a model from a different provider than the implementer (Claude and Codex), acting as the reviewer role.",
+         "FR-2: The PR template gains an Agents section with `Implemented by: <model id>` and `Reviewed by: <model id>`; the review is posted as a PR comment starting with `Cross-model review:`.",
+         "FR-3: New label `needs:cross-review`. Flow: PR opened, `needs:cross-review`, review posted, `needs:review`.",
+         "FR-4: The human triggers the review by running the other model (Codex CLI or Claude Code) in the reviewer role against the PR branch; it posts with `gh pr comment`."],
+     nfr=["NFR-1: No commit trailers naming models."],
+     ac=["AC-1: AGENTS.md §3 describes the flow and the template has the Agents section.",
+         "AC-2: The label exists in the four repositories."],
+     scope_out=["CI enforcement (A-PROTOMATURE)", "Automatic triggering"],
+     interfaces=["AGENTS.md §3 and §7", ".github/pull_request_template.md", "labels in the four repositories"],
+     verify="for r in .github spec rfcs isthmos; do gh label list -R isthmos/$r | grep needs:cross-review; done")
+
+task("A-LEARN", ".github", "Foundations", "E-AGENTSPEC",
+     "Add Lessons learned to the PR template and the protocol maintenance loop", ["type:docs", "area:governance"],
+     size="S", priority="Medium",
+     context="Models do not learn between sessions; the project accumulates knowledge only if lessons are written into the repository, preferably as checks and tests. Minimum version (tier 2): the CI check of the section moves to A-PROTOMATURE.",
+     fr=["FR-1: The PR template gains a Lessons learned section; 'None' is a valid answer.",
+         "FR-2: Create the permanent epic 'Epic: Protocol maintenance' (no milestone, never closed).",
+         "FR-3: Each actionable lesson becomes an issue under that epic, materialized in this order of preference: CI check, test, rule in the role file, rule in the common contract.",
+         "FR-4: A recurring pruning issue, one per milestone: remove obsolete, redundant or contradictory instructions and check the line limits of A-ROLEDOCS.",
+         "FR-5: AGENTS.md describes the loop in a new section."],
+     nfr=["NFR-1: The maintenance epic and the pruning issues are declared in the setup script, not created by hand."],
+     ac=["AC-1: The template has the section in the four repositories (through A-DISTRIB).",
+         "AC-2: The maintenance epic exists with one pruning issue.",
+         "AC-3: AGENTS.md has the learning-loop section."],
+     scope_out=["Processing real lessons", "CI enforcement (A-PROTOMATURE)"],
+     interfaces=[".github/pull_request_template.md", "AGENTS.md", "scripts/isthmos-roadmap-setup.py"],
+     verify="gh issue list -R isthmos/.github --search \"Protocol maintenance\"")
+
+task("A-CONTRACT", ".github", "Foundations", "E-AGENTSPEC",
+     "Add the contract-change label and RFC requirement for stage contracts", ["type:docs", "area:governance"],
+     size="XS", priority="Medium", blocked_by=["R-PROCESS"],
+     context="Each compiler stage consumes the output of the previous one (AST, typed AST, code generation input). An unannounced change to a contract breaks the work of other roles. Minimum version (tier 2): the CI check moves to A-PROTOMATURE.",
+     fr=["FR-1: Label `contract-change` in isthmos and rfcs.",
+         "FR-2: AGENTS.md §7: never change a stage contract without an accepted RFC; label the PR `contract-change` and link the RFC.",
+         "FR-3: Open an RFC issue 'Compiler stage contracts' that defines the contracts and their paths; it depends on RFC 0009."],
+     ac=["AC-1: The label exists, the rule is in AGENTS.md and the RFC issue exists."],
+     scope_out=["The content of the contracts", "CI enforcement (A-PROTOMATURE)"],
+     interfaces=["AGENTS.md §7", "labels in isthmos and rfcs"],
+     verify="gh label list -R isthmos/isthmos | grep contract-change")
 
 # ===================================================== v0.1.0-alpha
 
@@ -324,22 +508,46 @@ SPEC_CHAPTERS = [
     ("S-TEST", "Chapter 07: testing", "area:grammar",
      ["FR-1: `test \"description\":` blocks, `expect` assertions, `expect … raises ErrorName`, discovery rules for `isthmos test`."]),
 ]
+task("A-ADVISORS", ".github", "v0.1.0-alpha", "E-AGENTSPEC",
+     "Activate the advisory roles fhir and terminology", ["type:docs", "area:fhir", "area:terminology"],
+     size="M", priority="High", blocked_by=["A-ROLEDOCS", "A-PROTOCHECK"],
+     context="Decision of 2026-12-09: two domain roles advise; they draft RFCs and review PRs and never implement. They are activated for the RFC 'Health primitives in the core type system' (R-HEALTHPRIM), in draft and review mode only. Their domain is where invented codes and wrong versions do the most damage (AGENTS.md §6.2).",
+     fr=["FR-1: `agents/roles/fhir.md` and `agents/roles/terminology.md` plus `.claude/agents/` wrappers, in the A-ROLEDOCS format.",
+         "FR-2: Both own only RFC drafts (`rfcs/text/**`, status Draft) and PR review comments.",
+         "FR-3: Add both options to the `Agent role` field.",
+         "FR-4: terminology validates every code against a terminology source and never asserts a code from memory. While the choice of sources and editions (SNOMED CT edition, ICD-10 WHO or a national modification, ICD-11, LOINC version) is open, it marks every code as unverified and records the question in the RFC's Unresolved questions.",
+         "FR-5: fhir pins the FHIR version and packages it reviews against (R5 per the roadmap)."],
+     nfr=["NFR-1: The A-ROLEDOCS line limits apply."],
+     ac=["AC-1: The protocol check fails a PR declaring an advisory role that touches anything outside `rfcs/text/**`.",
+         "AC-2: Both subagents appear in Claude Code `/agents`."],
+     scope_out=["openEHR (excluded until an epic requires it)", "Implementation roles for FHIR", "Choosing terminology sources and editions"],
+     interfaces=["agents/roles/fhir.md", "agents/roles/terminology.md", ".claude/agents/fhir.md", ".claude/agents/terminology.md", "Project 1 fields"],
+     verify="gh project field-list 1 --owner isthmos --format json --jq '.fields[] | select(.name==\"Agent role\") | .options[].name'")
+
+task("R-HEALTHPRIM", "rfcs", "v0.1.0-alpha", "E-SPEC01",
+     "RFC: Health primitives in the core type system", ["type:rfc", "area:types", "area:fhir", "area:terminology"],
+     size="M", priority="High", blocked_by=["R-PROCESS", "R-RUNTIME", "A-ADVISORS"],
+     context="Some health concepts may belong in the core type system instead of the v0.3 namespaces; if so, chapter 02 (S-TYPES) must define them in v0.1. Today chapter 10 (S-NS, v0.3) holds Quantity[dimension] with UCUM and Code[ValueSet]. Drafted by the advisory role fhir, reviewed by terminology and by a cross-model review; accepted only by a human.",
+     fr=["FR-1: For each candidate decide core (chapter 02, v0.1) or namespace (chapter 10, v0.3), with explicit criteria: quantities with UCUM units, including whether unit dimensions are checked at compile time; coded values; dates with partial precision (year, year-month, date, date-time); the relation between T? and FHIR cardinality (0..1, 1..1, 0..*, 1..*) and with list[T] / nonempty[T].",
+         "FR-2: Fully typed Isthmos examples for every primitive placed in the core, and their Rust mapping consistent with RFC 0009.",
+         "FR-3: Alternatives, and the consequences of leaving each candidate out of the core.",
+         "FR-4: Unresolved questions include the choice of terminology sources and editions, and name the RFC that will resolve it."],
+     nfr=["NFR-1: No invented codes or units: every SNOMED CT, LOINC or ICD code and every UCUM unit in examples is validated against its source or marked unverified.",
+          "NFR-2: FHIR datatypes and cardinality cite the FHIR R5 specification."],
+     ac=["AC-1: RFC merged with status Accepted after human approval.",
+         "AC-2: The PR shows a terminology review and a cross-model review.",
+         "AC-3: S-TYPES, and S-NS if affected, list the changes the RFC requires."],
+     scope_out=["Namespace APIs", "Choosing terminology sources and editions"],
+     interfaces=["text/NNNN-health-primitives.md (number assigned by the RFC process)"])
+
 for key, title, area, fr in SPEC_CHAPTERS:
     task(key, "spec", "v0.1.0-alpha", "E-SPEC01", title, ["type:spec", area],
-         size="M", priority="High", blocked_by=["S-MVP", "R-BACKFILL"],
+         size="M", priority="High",
+         blocked_by=["S-MVP", "R-BACKFILL"] + (["R-HEALTHPRIM"] if key == "S-TYPES" else []),
          context="Normative chapter for the v0.1 subset defined in MVP.md, consistent with accepted RFCs 0001–0005.",
          fr=fr,
          ac=["AC-1: Every rule has a valid and an invalid fully typed example.",
              "AC-2: No contradiction with accepted RFCs; any conflict is raised as `needs:human-decision`."])
-
-task("R-RUNTIME", "rfcs", "v0.1.0-alpha", "E-RFC",
-     "RFC 0009: TypeScript target for alpha, Rust for production", ["type:rfc", "area:runtime"],
-     size="S", priority="High", blocked_by=["R-PROCESS"],
-     context="The alpha needs fast iteration; Langium and the team are TypeScript-based. Production packaging (Rust, Docker) comes later.",
-     fr=["FR-1: RFC describing transpilation to TypeScript executed on Node.js for all alpha versions, and Rust code generation with Docker packaging as the production target.",
-         "FR-2: Defines the runtime boundary: a small `@isthmos/runtime` package so the target can change without changing language semantics."],
-     ac=["AC-1: RFC merged with status Accepted after human approval."],
-     interfaces=["text/0009-runtime-target.md"])
 
 epic("E-COMPILER", "isthmos", "v0.1.0-alpha",
      "Epic: Compiler foundation", ["area:grammar", "area:ci"],
@@ -349,15 +557,15 @@ epic("E-COMPILER", "isthmos", "v0.1.0-alpha",
 
 task("C-SCAFFOLD", "isthmos", "v0.1.0-alpha", "E-COMPILER",
      "Scaffold the monorepo with Langium and pnpm workspaces", ["type:chore", "area:grammar"],
-     size="M", priority="High", blocked_by=["F-AGENTS", "R-RUNTIME"],
-     context="Base for every compiler task (RFC 0006 Langium, RFC 0009 TypeScript target).",
+     size="M", priority="High", blocked_by=["F-AGENTS", "R-RUNTIME", "A-DISTRIB", "A-PUSHGUARD", "A-QAGUARD"],
+     context="Base for every compiler task (RFC 0006 Langium, RFC 0009 Rust compilation target). The package list follows RFC 0009 once it is accepted. AGENTS.md, CLAUDE.md and hooks are distributed by A-DISTRIB; nested per-package AGENTS.md content comes from A-ROLEDOCS.",
      fr=["FR-1: pnpm workspace with packages: `language` (grammar, AST, validators), `cli`, `lsp`, `runtime`, `codegen-ts`, and `vscode-extension`.",
          "FR-2: Langium generated from `yo langium`, reorganized into the packages above; grammar file `packages/language/src/isthmos.langium`.",
          "FR-3: Vitest configured in every package; ESLint and Prettier at the root.",
-         "FR-4: Copy AGENTS.md and CLAUDE.md from the .github repository; README with build and test commands."],
+         "FR-4: README with build and test commands, and the setup step `git config core.hooksPath .githooks`."],
      ac=["AC-1: `pnpm install && pnpm build && pnpm test` succeeds on a clean clone.",
          "AC-2: A placeholder grammar parses an empty `.isthmos` file without errors."],
-     interfaces=["package.json", "pnpm-workspace.yaml", "packages/*", "AGENTS.md", "CLAUDE.md"])
+     interfaces=["package.json", "pnpm-workspace.yaml", "packages/*", "README.md"])
 
 task("C-CI", "isthmos", "v0.1.0-alpha", "E-COMPILER",
      "CI: build, lint and test with GitHub Actions", ["type:chore", "area:ci", "good first issue"],
@@ -371,7 +579,7 @@ task("C-CI", "isthmos", "v0.1.0-alpha", "E-COMPILER",
 
 task("C-INDENT", "isthmos", "v0.1.0-alpha", "E-COMPILER",
      "Indentation-sensitive lexer (INDENT / DEDENT tokens)", ["type:feature", "area:grammar"],
-     size="M", priority="High", blocked_by=["C-SCAFFOLD", "S-LEX"],
+     size="M", priority="High", blocked_by=["C-SCAFFOLD", "S-LEX", "A-ROLEDOCS"],
      context="Python-like blocks (RFC 0001). Langium needs a custom token builder to emit INDENT and DEDENT.",
      fr=["FR-1: Custom token builder emits INDENT / DEDENT according to chapter 01.",
          "FR-2: Tabs in indentation produce a diagnostic; inconsistent dedent produces a diagnostic."],
@@ -510,6 +718,19 @@ task("L-VSCODE", "isthmos", "v0.1.0-alpha", "E-EDITOR",
      interfaces=["packages/vscode-extension/*", "packages/lsp/*"])
 
 # ===================================================== v0.2.0-alpha
+
+task("A-PROTOMATURE", ".github", "v0.1.0-alpha", "E-AGENTSPEC",
+     "Enforce cross-review, Lessons learned and contract-change in CI", ["type:chore", "area:ci"],
+     size="S", priority="Medium", blocked_by=["A-XREVIEW", "A-LEARN", "A-CONTRACT", "A-PROTOCHECK"],
+     context="A-XREVIEW, A-CONTRACT and A-LEARN start as minimum versions in Foundations (tier 2). This task turns their rules into CI checks once compiler work is running and the first lessons exist.",
+     fr=["FR-1: The protocol check fails a PR whose `Implemented by` or `Reviewed by` is missing, or names the same provider twice.",
+         "FR-2: It fails a PR touching contract paths without the `contract-change` label; the paths come from the accepted 'Compiler stage contracts' RFC (if it is not accepted, apply the stop rule).",
+         "FR-3: It fails a PR without a Lessons learned section."],
+     nfr=["NFR-1: Each failure names the AGENTS.md rule it enforces."],
+     ac=["AC-1: One throwaway draft PR per FR fails as expected, then is closed."],
+     scope_out=["New rules"],
+     interfaces=[".github/workflows/protocol-check.yml"],
+     verify="Open throwaway draft PRs in isthmos/spec, one per FR, check each failure, close them.")
 
 epic("E-SPEC02", "spec", "v0.2.0-alpha",
      "Epic: Classes and concurrency specification", ["type:spec"],
@@ -847,7 +1068,67 @@ def add_to_project(number, project_id, field_map):
     print("    ok")
 
 
+def update_issues(keys):
+    print("==> Update existing issues")
+    index = {item["key"]: item for item in ITEMS}
+    unknown = [key for key in keys if key not in index]
+    if unknown:
+        sys.exit(f"Unknown keys: {', '.join(unknown)}")
+    existing = existing_issues()
+    for item in ITEMS:
+        if item["key"] in existing:
+            item["number"] = existing[item["key"]][1]
+    missing = [key for key in keys if "number" not in index[key]]
+    if missing:
+        sys.exit(f"Not created yet (run without --update first): {', '.join(missing)}")
+    number, project_id, field_map = setup_project()
+    listing = gh_json("project", "item-list", str(number), "--owner", ORG, "--format", "json",
+                      "--limit", "500")["items"]
+    project_item = {}
+    for entry in listing:
+        content = entry.get("content") or {}
+        repo = (content.get("repository") or "").split("/")[-1]
+        project_item[(repo, content.get("number"))] = entry["id"]
+
+    def db_id(item):
+        return int(gh("api", f"repos/{ORG}/{item['repo']}/issues/{item['number']}", "--jq", ".id"))
+
+    for key in keys:
+        item = index[key]
+        target = f"{ORG}/{item['repo']}"
+        gh("issue", "edit", str(item["number"]), "-R", target, "--title", item["title"],
+           "--body", render(item, index), "--milestone", item["milestone"])
+        entry = project_item.get((item["repo"], item["number"]))
+        for field_name in ("Executor", "Size", "Priority"):
+            value = item[field_name.lower()]
+            field = field_map.get(field_name)
+            option = next((o["id"] for o in (field or {}).get("options", [])
+                           if value and o["name"].lower() == value.lower()), None)
+            if entry and field and option:
+                gh("project", "item-edit", "--id", entry, "--project-id", project_id,
+                   "--field-id", field["id"], "--single-select-option-id", option)
+        linked = {issue["id"] for issue in gh_json(
+            "api", f"repos/{target}/issues/{item['number']}/dependencies/blocked_by") or []}
+        for blocker_key in item["blocked_by"]:
+            blocker_id = db_id(index[blocker_key])
+            if blocker_id in linked:
+                continue
+            result = subprocess.run(
+                ["gh", "api", "-X", "POST",
+                 f"repos/{target}/issues/{item['number']}/dependencies/blocked_by",
+                 "-F", f"issue_id={blocker_id}"], capture_output=True, text=True)
+            if result.returncode != 0:
+                warn(f"blocked-by link failed for {key} <- {blocker_key} ({result.stderr.strip()[:120]})")
+        print(f"    updated [{item['repo']}] #{item['number']} {item['title']}")
+
+
 def main():
+    if "--update" in sys.argv:
+        position = sys.argv.index("--update")
+        if position + 1 >= len(sys.argv):
+            sys.exit("--update needs a comma-separated list of keys")
+        update_issues([key for key in sys.argv[position + 1].split(",") if key])
+        return
     setup_labels()
     setup_milestones()
     setup_issue_types()
