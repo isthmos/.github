@@ -52,6 +52,10 @@ Fields: Status, Type (native issue type), Executor, Size, Priority, Start date, 
    See section 4 for the branching model.
 4. **Implement only the issue scope.** No extra features, refactors or files outside
    the Interfaces section. Mention anything else you noticed as a comment on the issue.
+   Anything you would add on your own initiative (a requirement, task, dependency, field
+   value, label, file or default value the issue does not ask for) is a proposal: describe
+   it in a comment marked `[MINE]` and wait for a human to approve it before you apply it
+   on GitHub or commit it.
 5. **Verify** with the commands in the Verification section. Run them; do not assume.
 6. **Open a pull request into `develop`** using the repository template:
    - the body contains `Closes isthmos/<repo>#<number>`;
@@ -119,6 +123,8 @@ Typical triggers:
 3. Never change project fields other than Status, or labels other than those named here.
 4. Never add a runtime dependency without an accepted RFC.
 5. Never edit another agent's branch.
+6. Never apply on GitHub, or commit, an addition of your own (`[MINE]`) before a human
+   approves it.
 
 ## 8. Useful commands
 

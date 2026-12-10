@@ -21,10 +21,16 @@ Planning assumptions (change them here and re-run):
     their blockers
   * SCHEDULE_IN lets an epic's tasks run in an earlier window while keeping
     their milestone
+  * human review capacity: at most REVIEWS_PER_WEEK agent pull requests are
+    reviewed per week; a task ends on the day its review fits
+  * DECISION_MARGIN gives the human business days to decide on the RFCs that
+    block the critical path; the drafting lane is freed when the draft is
+    done, but dependents wait for the decision
 
 Usage
   python3 isthmos-roadmap-schedule.py            # print the plan only
   python3 isthmos-roadmap-schedule.py --apply    # write it to GitHub
+  python3 isthmos-roadmap-schedule.py --reviews 3 --margin 5   # try other values
 
 Safe to re-run: every value is set, never appended.
 """
@@ -56,19 +62,29 @@ WINDOWS = {
 }
 
 # Scheduled first inside their window, in this order (decision of 2026-12-09):
-# the RFC chain and the Rust RFC, then agent roles, protocol check, hooks,
-# distribution, test protection and role files, which block the compiler; the
-# health-primitives RFC gates chapter 02. Everything else follows in ITEMS order.
+# the RFC chain and the Rust RFCs, then agent roles, protocol check, hooks,
+# distribution, test protection and the role files the compiler needs first;
+# the health-primitives RFC gates chapter 02. Everything else follows in ITEMS order.
 FIRST = [
-    "F-AGENTS", "S-OUTLINE", "S-MVP", "R-PROCESS", "R-BACKFILL", "S-TYPES", "R-RUNTIME",
-    "A-ROLES", "A-PROTOCHECK", "A-PUSHGUARD", "A-DISTRIB", "A-QAGUARD", "A-ROLEDOCS",
-    "A-ADVISORS", "R-HEALTHPRIM",
+    "F-AGENTS", "S-OUTLINE", "S-MVP", "R-PROCESS", "R-BACKFILL", "S-TYPES",
+    "R-COMPLANG", "R-RUSTV01",
+    "A-ROLES", "A-PROTOCHECK", "A-PUSHGUARD", "A-DISTRIB", "A-QAGUARD",
+    "A-ROLE-ORCH", "A-ROLE-GRAMMAR", "A-ADVISORS", "R-HEALTHPRIM",
 ]
 
 # Epic -> window its tasks are scheduled in (their milestone does not change).
 # The health specification (isthmos/spec#29) must be finished before the FHIR
 # implementation (isthmos/isthmos#57) starts.
 SCHEDULE_IN = {"E-SPEC03": "v0.2.0-alpha"}
+
+# Agent pull requests the human can review per week (about 5 hours a week).
+# None means unlimited. Override with --reviews N (0 = unlimited).
+REVIEWS_PER_WEEK = 3
+
+# Business days for the human decision after an RFC draft is ready, for RFCs on
+# the critical path. Override every value with --margin N.
+DECISION_MARGIN = {"R-PROCESS": 5, "R-COMPLANG": 5, "R-RUSTV01": 5, "R-HEALTHPRIM": 5,
+                   "R-RUSTV02": 5}
 
 DATE_FIELDS = ["Start date", "Target date"]
 
@@ -89,10 +105,27 @@ def add_business_days(start, days):
     return end
 
 
+def review_day(day, reviews):
+    """First business day from `day` whose week still has review capacity."""
+    if REVIEWS_PER_WEEK is None:
+        return day
+    while reviews.get(day.isocalendar()[:2], 0) >= REVIEWS_PER_WEEK:
+        day += dt.timedelta(days=7 - day.weekday())        # next Monday
+    week = day.isocalendar()[:2]
+    reviews[week] = reviews.get(week, 0) + 1
+    return day
+
+
 def simulate(tasks, index, window_start, days_per_unit):
-    """List-schedule tasks on LANES lanes; durations in business days."""
+    """List-schedule tasks on LANES lanes; durations in business days.
+
+    A task's end is when it is done for the human: its review fits in a week
+    with capacity (agent tasks) and, for critical RFCs, the decision margin
+    has passed. Its lane is free again as soon as the work itself is done.
+    """
     lanes = [window_start] * LANES
-    for task in tasks:                                   # ITEMS order is topological
+    reviews = {}
+    for task in tasks:                                   # tasks come in topological order
         ready = window_start
         for key in task["blocked_by"]:
             blocker = index[key]
@@ -101,8 +134,13 @@ def simulate(tasks, index, window_start, days_per_unit):
         lane = min(range(LANES), key=lambda n: max(lanes[n], ready))
         start = max(lanes[lane], ready)
         days = max(2, round(SIZE_WEIGHT[task["size"]] * days_per_unit))
-        task["start"], task["end"] = start, add_business_days(start, days)
-        lanes[lane] = next_business_day(task["end"])
+        work_end = add_business_days(start, days)
+        end = review_day(work_end, reviews) if task["executor"] == "Agent" else work_end
+        margin = DECISION_MARGIN.get(task["key"], 0)
+        if margin:
+            end = add_business_days(next_business_day(end), margin)
+        task["start"], task["end"] = start, end
+        lanes[lane] = next_business_day(work_end)
 
 
 def window_of(item):
@@ -208,7 +246,20 @@ def apply():
     print(f"    ok ({len(ITEMS) - missing} items dated, {missing} skipped)")
 
 
+def option(name):
+    if name in sys.argv:
+        position = sys.argv.index(name)
+        if position + 1 >= len(sys.argv):
+            sys.exit(f"{name} needs a number")
+        return int(sys.argv[position + 1])
+    return None
+
+
 if __name__ == "__main__":
+    if option("--reviews") is not None:
+        REVIEWS_PER_WEEK = option("--reviews") or None
+    if option("--margin") is not None:
+        DECISION_MARGIN = {key: option("--margin") for key in DECISION_MARGIN}
     schedule()
     print_plan()
     if "--apply" in sys.argv:
