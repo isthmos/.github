@@ -27,9 +27,12 @@ the issues and accepted RFCs win on any difference (AGENTS.md §1).
 | Role distribution | Role files and subagents are copied to spec, rfcs and isthmos by each role task with the mechanism of the distribution task, and the drift check covers them. |
 | Advisory roles | Known limit: CI validates an advisory role by what the PR declares; one shared account cannot prove it. |
 | Code generation | The compiler scaffold no longer creates the runtime and code generation packages; code generation to Rust creates them after the v0.1 target RFC is accepted. |
+| Attribution | PR bodies declare the model and the role in an Agent section, with no generic attribution lines such as "Generated with …" (2026-12-10). |
+| Public governance | Management of this epic stays public in isthmos/.github (2026-12-10). |
+| Spec order | Chapters 03, 04 and 05 are blocked by chapter 02 (type system). |
+| Data access | Chapter 14 defines data access as an abstraction with backends; SQL on FHIR is the first. AQL moves to the epic "openEHR capabilities" (Backlog, no milestone, v0.4 or later), with an openehr advisory role in draft and review mode. |
+| Early compiler work | Scaffold, CI, chapter 01, the indentation lexer and a walking skeleton (.isthmos → Rust → cargo run) start as soon as their blockers are done; code generation builds on the skeleton. |
 
 ## Pending human decision
 
-- Whether PR bodies keep the "Generated with Claude Code" line.
-- Whether project management moves from the public `.github` repository to a private one.
 - Terminology sources and editions (D8).

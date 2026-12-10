@@ -26,6 +26,8 @@ Planning model (change the constants here and re-run):
     slot, keep their dates, and never block anything.
   * FIRST: what blocks the compiler work, and the critical path to the type
     system chapter, takes the lanes before the rest, always after its blockers.
+  * START_EARLY: tasks that start as soon as their blockers are done, before their
+    milestone begins, without extending the milestone in which they run.
   * SCHEDULE_IN: an epic's tasks are scheduled with an earlier milestone while
     keeping their own milestone.
   * NOT_BEFORE: tasks that cannot start before a given date.
@@ -85,7 +87,7 @@ DECISION_MARGIN = {"R-PROCESS": 5, "R-COMPLANG": 5, "R-RUSTV01": 5, "R-HEALTHPRI
 # the health-primitives RFC gates chapter 02. Everything else follows in ITEMS order.
 FIRST = [
     "F-AGENTS", "S-OUTLINE", "S-MVP", "R-PROCESS", "R-BACKFILL", "S-TYPES",
-    "R-COMPLANG", "R-RUSTV01",
+    "R-COMPLANG", "R-RUSTV01", "C-SCAFFOLD", "C-CI", "C-INDENT",
     "A-ROLES", "A-PROTOCHECK", "A-PUSHGUARD", "A-DISTRIB", "A-QAGUARD",
     "A-ROLE-ORCH", "A-ROLE-GRAMMAR", "A-RECAL", "A-ADVISORS", "R-HEALTHPRIM",
 ]
@@ -94,6 +96,12 @@ FIRST = [
 # The health specification (isthmos/spec#29) must be finished before the FHIR
 # implementation (isthmos/isthmos#57) starts.
 SCHEDULE_IN = {"E-SPEC03": "v0.2.0-alpha"}
+
+# Tasks that start as soon as their blockers are done, even before their milestone
+# begins (decision of 2026-12-10: validate Langium, significant indentation and Rust
+# generation early, while the specification can still change). They keep their
+# milestone and its pace, and they do not extend the milestone in which they run.
+START_EARLY = ["C-SCAFFOLD", "C-CI", "S-LEX", "C-INDENT", "X-SKELETON"]
 
 # Tasks that cannot start before a date (decision of 2026-12-10: recalibrate the
 # schedule after 6 weeks of Foundations).
@@ -154,7 +162,15 @@ class Human:
 
 
 def window_of(item):
+    """Milestone with which a task is scheduled."""
+    if item["key"] in START_EARLY:
+        return MILESTONES[0]
     return SCHEDULE_IN.get(item.get("parent"), item["milestone"])
+
+
+def span_of(item):
+    """Milestone whose start and end a task counts for."""
+    return item["milestone"] if item["key"] in START_EARLY else window_of(item)
 
 
 def priority_order(items):
@@ -186,11 +202,12 @@ def schedule(done_keys):
              if item["kind"] != "epic" and item["key"] not in done_keys]
     human = Human(HUMAN_SLOTS_PER_WEEK)
     spans, previous_end = {}, None
+    lanes = [EARLIEST[MILESTONES[0]]] * LANES
     for milestone in MILESTONES:
         first = EARLIEST[milestone]
         if previous_end:
             first = max(first, monday(previous_end) + dt.timedelta(days=7))
-        lanes = [first] * LANES
+        lanes = [max(lane, first) for lane in lanes]      # early tasks may still hold a lane
         group = [task for task in tasks if window_of(task) == milestone]
         for task in group:                                # topological order
             ready = max(first, NOT_BEFORE.get(task["key"], first))
@@ -204,7 +221,8 @@ def schedule(done_keys):
             else:
                 lane = min(range(LANES), key=lambda n: max(lanes[n], ready))
                 start = max(lanes[lane], ready)
-                days = max(2, round(SIZE_WEIGHT[task["size"]] * PACE[milestone]))
+                pace = PACE[span_of(task)] if task["key"] in START_EARLY else PACE[milestone]
+                days = max(2, round(SIZE_WEIGHT[task["size"]] * pace))
                 work_end = add_business_days(start, days)
                 lanes[lane] = next_business_day(work_end)
                 end = max(work_end, human.take(work_end, review_slots(task)))
@@ -212,8 +230,9 @@ def schedule(done_keys):
             if margin:
                 end = add_business_days(next_business_day(end), margin)
             task["start"], task["end"] = start, end
-        previous_end = max(task["end"] for task in group)
-        spans[milestone] = (first, previous_end)
+        counted = [task for task in tasks if span_of(task) == milestone and task.get("end")]
+        previous_end = max(task["end"] for task in counted)
+        spans[milestone] = (min([first] + [task["start"] for task in counted]), previous_end)
     for item in ITEMS:
         if item["kind"] == "epic":
             children = [task for task in tasks if task.get("parent") == item["key"]]
@@ -248,10 +267,11 @@ def print_plan(spans, human, done_keys):
         print(f"\n{milestone}: {first} → {last} (due {friday(last)}), "
               f"pace {PACE[milestone]} days per size unit")
         group = [item for item in ITEMS if item["kind"] != "epic" and item.get("start")
-                 and window_of(item) == milestone]
+                 and span_of(item) == milestone]
         for item in sorted(group, key=lambda entry: (entry["start"], entry["key"])):
             who = "H" if item["executor"] == "Human" else " "
             note = "" if item["milestone"] == milestone else f"  [milestone {item['milestone']}]"
+            note += "  [starts early]" if item["key"] in START_EARLY else ""
             print(f"  {item['start']} → {item['end']}  {item['size']:>2} {who} "
                   f"{item['key']:<16} {item['title']}{note}")
     full = sum(1 for used in human.used.values() if used >= HUMAN_SLOTS_PER_WEEK)
@@ -311,6 +331,15 @@ def apply(spans, done_keys):
                "--field-id", field_id[name], "--date", value.isoformat())
         dated += 1
     print(f"    ok ({dated} items dated, {skipped} skipped: Done or not in the project)")
+
+    known = set(existing.values())
+    for entry in listing:
+        content = entry.get("content") or {}
+        repo = (content.get("repository") or "").split("/")[-1]
+        if (content.get("type") == "Issue" and (repo, content.get("number")) not in known
+                and not (entry.get("start date") and entry.get("target date"))):
+            roadmap.warn(f"{content.get('repository')}#{content.get('number')} is in the project "
+                         "without dates and is not defined in isthmos-roadmap-setup.py; date it by hand")
 
 
 def option(name):

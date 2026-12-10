@@ -80,6 +80,7 @@ LABELS = [
     ("area:concurrency", "0369A1", "Async, tasks, parallelism"),
     ("area:fhir", "EA580C", "HL7 FHIR namespace"),
     ("area:terminology", "C2410C", "SNOMED, LOINC, ICD, ValueSets"),
+    ("area:openehr", "16A34A", "openEHR archetypes, templates and AQL"),
     ("area:cli", "0F766E", "isthmos command"),
     ("area:lsp", "0D9488", "Language server and editors"),
     ("area:packages", "14B8A6", "Package manager and registry"),
@@ -611,7 +612,8 @@ task("R-HEALTHPRIM", "rfcs", "v0.1.0-alpha", "E-SPEC01",
 for key, title, area, fr in SPEC_CHAPTERS:
     task(key, "spec", "v0.1.0-alpha", "E-SPEC01", title, ["type:spec", area],
          size="M", priority="High",
-         blocked_by=["S-MVP", "R-BACKFILL"] + (["R-HEALTHPRIM"] if key == "S-TYPES" else []),
+         blocked_by=["S-MVP", "R-BACKFILL"] + (["R-HEALTHPRIM"] if key == "S-TYPES" else [])
+                    + (["S-TYPES"] if key in ("S-FLOW", "S-FUNC", "S-ERR") else []),
          context="Normative chapter for the v0.1 subset defined in MVP.md, consistent with accepted RFCs 0001–0005.",
          fr=fr,
          ac=["AC-1: Every rule has a valid and an invalid fully typed example.",
@@ -627,7 +629,7 @@ task("C-SCAFFOLD", "isthmos", "v0.1.0-alpha", "E-COMPILER",
      "Scaffold the monorepo with Langium and pnpm workspaces", ["type:chore", "area:grammar"],
      size="M", priority="High", blocked_by=["F-AGENTS", "R-COMPLANG", "A-DISTRIB", "A-PUSHGUARD", "A-QAGUARD"],
      context="Base for every compiler task (RFC 0006 Langium, RFC 0009 compiler and LSP implementation language). The package list follows RFC 0009. AGENTS.md, CLAUDE.md and hooks are distributed by A-DISTRIB; nested per-package AGENTS.md content comes from the role tasks (format in A-ROLE-ORCH).",
-     fr=["FR-1: pnpm workspace with packages: `language` (grammar, AST, validators), `cli`, `lsp` and `vscode-extension`. The code generation package and the `isthmos-runtime` crate are not created here: X-CODEGEN creates them after the Rust target RFC for v0.1 (isthmos/rfcs#9) is accepted.",
+     fr=["FR-1: pnpm workspace with packages: `language` (grammar, AST, validators), `cli`, `lsp` and `vscode-extension`. The code generation package and the `isthmos-runtime` crate are not created here: the walking skeleton (X-SKELETON) creates them after the Rust target RFC for v0.1 (isthmos/rfcs#9) is accepted.",
          "FR-2: Langium generated from `yo langium`, reorganized into the packages above; grammar file `packages/language/src/isthmos.langium`.",
          "FR-3: Vitest configured in every package; ESLint and Prettier at the root.",
          "FR-4: README with build and test commands, and the setup step `git config core.hooksPath .githooks`."],
@@ -637,7 +639,7 @@ task("C-SCAFFOLD", "isthmos", "v0.1.0-alpha", "E-COMPILER",
 
 task("C-CI", "isthmos", "v0.1.0-alpha", "E-COMPILER",
      "CI: build, lint and test with GitHub Actions", ["type:chore", "area:ci", "good first issue"],
-     size="S", priority="High", blocked_by=["C-SCAFFOLD"],
+     size="S", priority="High", blocked_by=["C-SCAFFOLD", "R-RUSTV01"],
      context="Agents rely on CI as the objective signal that a task is done. Isthmos transpiles to Rust, so CI needs the Rust toolchain pinned as the Rust target RFC for v0.1 (isthmos/rfcs#9) defines.",
      fr=["FR-1: Workflow runs on push and pull_request: pnpm install (frozen lockfile), build, lint, test.",
          "FR-2: Caches the pnpm store; fails the PR on any step failure.",
@@ -733,12 +735,27 @@ epic("E-EXEC", "isthmos", "v0.1.0-alpha",
      scope=["TypeScript code generation", "Runtime and minimal standard library", "isthmos check / run / test"],
      exit_criteria=["`isthmos run` executes every example program", "`isthmos test` runs test blocks"])
 
+task("X-SKELETON", "isthmos", "v0.1.0-alpha", "E-EXEC",
+     "Walking skeleton: from .isthmos to Rust and cargo run", ["type:feature", "area:runtime"],
+     size="S", priority="High", blocked_by=["C-SCAFFOLD", "R-RUSTV01"],
+     context="Decision of 2026-12-10: validate Langium, the Rust target and the cargo pipeline end to end early, while the specification can still change. The smallest program goes through every stage; X-CODEGEN builds on this skeleton instead of starting from scratch. Mapping, runtime boundary, pipeline and package layout follow the accepted Rust target RFC for v0.1 (isthmos/rfcs#9).",
+     fr=["FR-1: A program with one function that returns an integer and prints it is parsed, translated to Rust and run with cargo through `isthmos run`.",
+         "FR-2: It may use a provisional grammar fragment, marked as provisional in the grammar file; the grammar tasks replace it.",
+         "FR-3: Create the code generation package and the `isthmos-runtime` crate in the layout isthmos/rfcs#9 defines, with only what FR-1 needs."],
+     nfr=["NFR-1: Generated code passes the lint gate isthmos/rfcs#9 accepts (proposed there: `cargo clippy -- -D warnings`).",
+          "NFR-2: Code generation is deterministic."],
+     ac=["AC-1: `isthmos run` on the example prints the integer.",
+         "AC-2: A snapshot test of the generated Rust.",
+         "AC-3: CI runs the example end to end."],
+     scope_out=["Any construct beyond FR-1", "Diagnostics (X-CODEGEN, after the diagnostics RFC)"],
+     interfaces=["provisional fragment in packages/language/src/isthmos.langium", "code generation package and `isthmos-runtime` crate, at the paths defined by isthmos/rfcs#9", "examples/ (one example)"])
+
 task("X-CODEGEN", "isthmos", "v0.1.0-alpha", "E-EXEC",
      "Code generation to Rust", ["type:feature", "area:runtime"],
-     size="L", priority="High", blocked_by=["V-TYPES", "V-RAISES", "G-LOOPS", "G-MOD", "R-RUSTV01", "R-DIAG"],
-     context="Isthmos transpiles to Rust (decision of 2026-12-09). The construct mapping, the `isthmos-runtime` boundary, the cargo pipeline and the package layout are defined by the accepted Rust target RFC for v0.1 (isthmos/rfcs#9); diagnostics by the RFC 'Diagnostics for generated Rust'. This task implements them; any detail those RFCs do not cover is a question for the stop rule, not a choice.",
+     size="L", priority="High", blocked_by=["V-TYPES", "V-RAISES", "G-LOOPS", "G-MOD", "R-RUSTV01", "R-DIAG", "X-SKELETON"],
+     context="Isthmos transpiles to Rust (decision of 2026-12-09). The construct mapping, the `isthmos-runtime` boundary, the cargo pipeline and the package layout are defined by the accepted Rust target RFC for v0.1 (isthmos/rfcs#9); diagnostics by the RFC 'Diagnostics for generated Rust'. This task builds on the walking skeleton (X-SKELETON) and extends it; it does not start from scratch. Any detail those RFCs do not cover is a question for the stop rule, not a choice.",
      fr=["FR-1: Every v0.1 construct is translated to Rust as isthmos/rfcs#9 maps it, including errors, raise / raises and require / ensure.",
-         "FR-2: Create the code generation package and the `isthmos-runtime` crate in the layout isthmos/rfcs#9 defines.",
+         "FR-2: Extend the code generation package and the `isthmos-runtime` crate created by the walking skeleton (X-SKELETON); replace its provisional pieces.",
          "FR-3: `isthmos run` and `isthmos test` build the generated crate with cargo as isthmos/rfcs#9 defines.",
          "FR-4: Compile-time and run-time diagnostics point to `.isthmos` sources as the diagnostics RFC defines."],
      nfr=["NFR-1: Generated code passes the lint gate isthmos/rfcs#9 accepts (proposed there: `cargo clippy -- -D warnings`).",
@@ -886,8 +903,10 @@ SPEC03 = [
     ("S-AUTH", "Chapter 13: authorization and scopes", ["area:security"],
      ["FR-1: Declarative authorization block applied to Keycloak (isthmos auth plan / apply / check).",
       "FR-2: SMART v2 scopes and IHE transaction scopes as typed values (smart.patient(…), ihe.scope(ITI_78)); requires and token.permits."]),
-    ("S-DATA", "Chapter 14: data access (db, SQL on FHIR, AQL)", ["area:fhir"],
-     ["FR-1: db for legacy databases, read-only by default; dataset compiled to SQL on FHIR ViewDefinition; typed AQL queries."]),
+    ("S-DATA", "Chapter 14: data access (db, SQL on FHIR)", ["area:fhir"],
+     ["FR-1: db for legacy databases, read-only by default; dataset compiled to SQL on FHIR ViewDefinition.",
+      "FR-2: Data access is defined as an abstraction with backends; SQL on FHIR is the first backend. Adding a backend (for example AQL for openEHR, epic 'openEHR capabilities') must not require changes to the language syntax or the type system.",
+      "FR-3: AQL is out of scope for this chapter."]),
 ]
 for key, title, areas, fr in SPEC03:
     task(key, "spec", "v0.3.0-alpha", "E-SPEC03", title, ["type:spec", *areas],
@@ -896,6 +915,14 @@ for key, title, areas, fr in SPEC03:
          fr=fr,
          ac=["AC-1: Every rule has a fully typed example.",
              "AC-2: New design decisions are filed as RFCs and linked."])
+
+epic("E-OPENEHR", "isthmos", None,
+     "Epic: openEHR capabilities", ["area:openehr"], priority="Low",
+     goal="Read openEHR data from Isthmos programs through the data access abstraction of chapter 14, with openEHR expertise available as an advisory role. Planned for v0.4.0-alpha or later; no milestone or dates until it is planned.",
+     scope=["Activate an advisory role `openehr` in the same mode as fhir and terminology: RFC drafts and PR reviews only, never implementation",
+            "AQL as a data access backend, added without changes to the language syntax or the type system (spec chapter 14)"],
+     exit_criteria=["The openehr advisory role has instructions, a subagent and copies in every repository",
+                    "An Isthmos program runs a typed AQL query through the data access abstraction"])
 
 epic("E-FHIR", "isthmos", "v0.3.0-alpha",
      "Epic: FHIR R5 capabilities", ["area:fhir"],
@@ -1082,7 +1109,7 @@ def create_issues():
             continue
         url = gh("issue", "create", "-R", f"{ORG}/{item['repo']}", "--title", item["title"],
                  "--body", render(item, index), "--label", ",".join(item["labels"]),
-                 "--milestone", item["milestone"])
+                 *(["--milestone", item["milestone"]] if item["milestone"] else []))
         item["number"] = int(url.rstrip("/").rsplit("/", 1)[1])
         item["url"] = url
         item["new"] = True
@@ -1191,7 +1218,8 @@ def update_issues(keys):
         item = index[key]
         target = f"{ORG}/{item['repo']}"
         gh("issue", "edit", str(item["number"]), "-R", target, "--title", item["title"],
-           "--body", render(item, index), "--milestone", item["milestone"])
+           "--body", render(item, index),
+           *(["--milestone", item["milestone"]] if item["milestone"] else []))
         entry = project_item.get((item["repo"], item["number"]))
         for field_name in ("Executor", "Size", "Priority"):
             value = item[field_name.lower()]

@@ -60,7 +60,9 @@ Fields: Status, Type (native issue type), Executor, Size, Priority, Start date, 
 6. **Open a pull request into `develop`** using the repository template:
    - the body contains `Closes isthmos/<repo>#<number>`;
    - copy the acceptance criteria and tick only those you verified;
-   - paste the verification output.
+   - paste the verification output;
+   - declare the model that did the work and the role it worked in, in the Agent section. Add no generic
+     attribution lines, such as "Generated with …".
 7. **Hand over**:
    - set Status = `In review`;
    - add the label `needs:review` to the pull request and the issue;
