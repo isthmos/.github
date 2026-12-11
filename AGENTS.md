@@ -52,11 +52,19 @@ Fields: Status, Type (native issue type), Executor, Size, Priority, Start date, 
    See section 4 for the branching model.
 4. **Implement only the issue scope.** No extra features, refactors or files outside
    the Interfaces section. Mention anything else you noticed as a comment on the issue.
+   Anything you would add on your own initiative (a requirement, task, dependency, field
+   value, label, file or default value the issue does not ask for) is a proposal: describe
+   it in a comment marked `[MINE]` and wait for a human to approve it before you apply it
+   on GitHub or commit it. While you wait: if the proposal is necessary to complete the
+   task, apply the stop rule (section 5); if it is optional, finish the task without it and
+   list it in the "Proposals [MINE]" section of the pull request.
 5. **Verify** with the commands in the Verification section. Run them; do not assume.
 6. **Open a pull request into `develop`** using the repository template:
    - the body contains `Closes isthmos/<repo>#<number>`;
    - copy the acceptance criteria and tick only those you verified;
-   - paste the verification output.
+   - paste the verification output;
+   - declare the model that did the work and the role it worked in, in the Agent section. Add no generic
+     attribution lines, such as "Generated with …".
 7. **Hand over**:
    - set Status = `In review`;
    - add the label `needs:review` to the pull request and the issue;
@@ -109,8 +117,11 @@ Typical triggers:
    other catalog. Validate them against their source or mark them as unverified.
 3. **No secrets.** Never commit credentials, tokens or keys.
 4. **Keep the repository conventions.** Reuse existing helpers and patterns.
-5. **English only** in code, comments, documentation, commits, issues and pull requests.
+5. **English only** in code, comments, documentation, commits, issues and pull requests,
+   except files under `reference/` (rule 7).
 6. **Small commits** that say what changed, why, and how it was verified.
+7. **`reference/` is source material.** Files under `reference/` keep their original
+   language, are excluded from the format check (markdownlint) and are never edited.
 
 ## 7. Never
 
@@ -119,6 +130,8 @@ Typical triggers:
 3. Never change project fields other than Status, or labels other than those named here.
 4. Never add a runtime dependency without an accepted RFC.
 5. Never edit another agent's branch.
+6. Never apply on GitHub, or commit, an addition of your own (`[MINE]`) before a human
+   approves it.
 
 ## 8. Useful commands
 
