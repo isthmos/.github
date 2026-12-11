@@ -83,7 +83,7 @@ HUMAN_TASK_SLOTS = {"XS": 1, "S": 2, "M": 3, "L": 6}  # per Human task
 
 # Business days for the human decision after the review of a critical-path RFC.
 DECISION_MARGIN = {"R-PROCESS": 5, "R-COMPLANG": 5, "R-RUSTV01": 5, "R-HEALTHPRIM": 5,
-                   "R-RUSTV02": 5, "R-VIEWAPI": 5, "R-RUSTAPI": 5, "R-REACT": 5}
+                   "R-RUSTV02": 5, "R-VIEWAPI": 5, "R-RUSTAPI": 5, "R-REACT": 5, "R-FHIRVER": 5}
 
 # Scheduled first inside their milestone, in this order (decision of 2026-12-09):
 # the RFC chain and the Rust RFCs, then agent roles, protocol check, hooks,
