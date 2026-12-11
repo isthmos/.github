@@ -59,7 +59,7 @@ DAY = dt.date.fromisoformat
 LANES = 2
 SIZE_WEIGHT = {"XS": 0.5, "S": 1, "M": 3, "L": 6}
 
-MILESTONES = ["Foundations", "v0.1.0-alpha", "v0.2.0-alpha", "v0.3.0-alpha"]
+MILESTONES = ["Foundations", "v0.1.0-alpha", "v0.2.0-alpha", "v0.3.0-alpha", "v0.4.0-alpha", "v0.5.0-alpha"]
 
 # Planned first day of each milestone; the actual start can only be later.
 EARLIEST = {
@@ -67,10 +67,13 @@ EARLIEST = {
     "v0.1.0-alpha": DAY("2027-03-08"),
     "v0.2.0-alpha": DAY("2027-08-02"),
     "v0.3.0-alpha": DAY("2027-09-27"),
+    "v0.4.0-alpha": DAY("2028-01-17"),
+    "v0.5.0-alpha": DAY("2028-01-17"),
 }
 
 # Business days per size unit (M = 3 units, L = 6).
-PACE = {"Foundations": 2.0, "v0.1.0-alpha": 2.1, "v0.2.0-alpha": 2.1, "v0.3.0-alpha": 3.0}
+PACE = {"Foundations": 2.0, "v0.1.0-alpha": 2.1, "v0.2.0-alpha": 2.1, "v0.3.0-alpha": 3.0,
+        "v0.4.0-alpha": 3.0, "v0.5.0-alpha": 3.0}
 
 # The human's weekly capacity, in slots of about 1.5 to 2 hours (5 hours a week).
 HUMAN_SLOTS_PER_WEEK = 3
@@ -79,7 +82,7 @@ HUMAN_TASK_SLOTS = {"XS": 1, "S": 2, "M": 3, "L": 6}  # per Human task
 
 # Business days for the human decision after the review of a critical-path RFC.
 DECISION_MARGIN = {"R-PROCESS": 5, "R-COMPLANG": 5, "R-RUSTV01": 5, "R-HEALTHPRIM": 5,
-                   "R-RUSTV02": 5}
+                   "R-RUSTV02": 5, "R-VIEWAPI": 5, "R-RUSTAPI": 5, "R-REACT": 5}
 
 # Scheduled first inside their milestone, in this order (decision of 2026-12-09):
 # the RFC chain and the Rust RFCs, then agent roles, protocol check, hooks,

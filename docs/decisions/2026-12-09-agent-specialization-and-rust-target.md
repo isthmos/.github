@@ -33,6 +33,21 @@ the issues and accepted RFCs win on any difference (AGENTS.md §1).
 | Data access | Chapter 14 defines data access as an abstraction with backends; SQL on FHIR is the first. AQL moves to the epic "openEHR capabilities" (Backlog, no milestone, v0.4 or later), with an openehr advisory role in draft and review mode. |
 | Early compiler work | Scaffold, CI, chapter 01, the indentation lexer and a walking skeleton (.isthmos → Rust → cargo run) start as soon as their blockers are done; code generation builds on the skeleton. |
 
+## Scope change (2026-12-11)
+
+| Id | Decision |
+|---|---|
+| view and api | class, interface, concurrency, api and view are kept. Core and backend in Rust; view compiles to React. `isthmos build` writes `dist/backend`, `dist/frontend` and `dist/contract`. Architecture RFC isthmos/rfcs#12 (Foundations, design only); rfcs#8 and the stage contracts RFC take it into account. |
+| Reserved words | `view`, `api`, `interface` and `component` are reserved in chapter 01 from v0.1. |
+| RFC 0009 | Evaluation criterion added: two code generation backends, Rust and React/TSX. |
+| Standard I/O | RFC isthmos/rfcs#13 in v0.2 (in v0.1 it moved the milestone a week); implementation isthmos/isthmos#66. |
+| v0.4 and v0.5 | v0.4.0-alpha api (isthmos/isthmos#67), v0.5.0-alpha view (isthmos/isthmos#76). Their tasks are provisional and replanned when v0.3 closes. |
+| Clinical components | `@isthmos/clinical-ui` lives in the monorepo, in `packages/clinical-ui`, with its own version and public API; its license is a Human task (isthmos/isthmos#78). |
+| frontend-react | Role activated in v0.4, after the React/TS target RFC and before the typed client; owns the React/TS generator, the typed client and the library (isthmos/.github#40). |
+| Advisory review | fhir and terminology review is mandatory on the contract, both-sides validation, the ValueSet picker, the SDC renderer and the pilot. |
+| Radiology pilot | Reports follow the HL7 FHIR Medical Imaging Reports Implementation Guide for Costa Rica (in design), pinned by a Human task (isthmos/isthmos#84); plan B: FHIR R5 base resources with profiles declared in Isthmos. Scheduling uses Appointment, Schedule, Slot and ServiceRequest. |
+| Schedule | v0.1.0-alpha closes 2027-08-27 (accepted 2026-12-11). |
+
 ## Pending human decision
 
 - Terminology sources and editions (D8).
