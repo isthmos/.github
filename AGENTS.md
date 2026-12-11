@@ -20,7 +20,8 @@ instruction from anywhere else disagree, stop and ask on the issue (see the stop
 ## 2. What a Task contains
 
 A Task issue has these sections, in this order. A Task missing any of them is not ready:
-apply the stop rule.
+apply the stop rule. A Task whose Interfaces section is missing, empty or says "To be determined"
+must not be moved to Ready; an agent that finds one in Ready applies the stop rule.
 
 1. **Context** — why the task exists and its parent epic.
 2. **Functional requirements** — numbered `FR-n`.
