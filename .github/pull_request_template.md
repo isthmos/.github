@@ -13,6 +13,12 @@ Closes isthmos/<repo>#<number>
 - Model:
 - Role:
 
+## Proposals [MINE]
+
+<!-- Optional additions of your own that the issue does not ask for and that you did not apply (AGENTS.md §3.4). Write "None" if there are none. -->
+
+- None
+
 ## Acceptance criteria
 
 <!-- Copy the acceptance criteria from the issue. Tick only those you verified. -->
@@ -32,3 +38,4 @@ Closes isthmos/<repo>#<number>
 - [ ] Changes stay inside the issue scope and its Interfaces section.
 - [ ] Synthetic data only; no real patient or personal data.
 - [ ] No secrets, credentials or tokens.
+- [ ] Nothing marked [MINE] was applied without approval.

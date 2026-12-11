@@ -76,7 +76,8 @@ health applications without being experts in HL7 FHIR, openEHR, IHE or clinical 
 - Scopes: SMART v2 plus IHE transaction scopes, typed: `smart.patient(...)`, `ihe.scope(ITI_78)`;
   `requires`, `token.permits`.
 - Data access: `db` for legacy databases (read-only by default); `dataset` compiled to
-  SQL on FHIR ViewDefinition; typed AQL with `query` / `aql"""..."""`.
+  SQL on FHIR ViewDefinition. Typed AQL (`query` / `aql"""..."""`) is deferred to the epic
+  "openEHR capabilities" (isthmos/isthmos#65), not scheduled.
 - MCP: `isthmos mcp` dev server; apps can expose `mcp` blocks with PHI denied by default.
 
 ### Packages and tooling
@@ -128,7 +129,7 @@ The model: 2 agent lanes, a pace per milestone, the human's 3 slots a week share
 by reviews and Human tasks, 5 business days of decision margin on critical-path RFCs. The health
 specification (spec#29) runs in the v0.2 period. isthmos/.github#39 recalibrates the model with the
 measured review velocity after 6 weeks of Foundations.
-Public presentation and videos after v0.3.0-alpha (December 2027); first build-in-public videos
+Public presentation and videos after v0.3.0-alpha (closes February 2028); first build-in-public videos
 possible after v0.1.0-alpha.
 
 | Milestone | Content |
@@ -183,7 +184,7 @@ Local layout: one clone per repository under the same parent folder.
 - Design decisions only through RFCs accepted by a human. Humans move Tasks to Ready and approve merges.
 - Never real patient data: synthetic data only.
 
-## 6. Current status (2026-12-10)
+## 6. Current status (2026-12-11)
 
 Done:
 - Organization `isthmos` created; four repositories created and cloned.
@@ -192,23 +193,22 @@ Done:
   tagline "HEALTH INTEROPERABILITY LANGUAGE".
 - Gitflow in every repository (isthmos/.github#16, #18); head branches deleted automatically on merge.
 - F-AGENTS done (AGENTS.md, issue forms, PR template).
-- Roadmap scripts run: issues, sub-issues, dependencies, project fields, 2027 dates.
-- isthmos/.github#20 / PR #33 (in review): agent specialization epic (#21–#32), health-primitives
-  RFC (rfcs#8), RFC 0009 rewritten, new schedule. First round applied on GitHub on 2026-12-09.
-
-Pending in PR #33 (prepared in the scripts, not yet applied on GitHub):
-- Split RFC 0009 into three RFCs; split the role-file task (#27) into one task per role.
-- Structural rule for protected tests (#26); Lessons learned check moved to #32; Codex
-  `--no-verify` limit documented (#24); Priority removed from issue bodies; stage-contracts
-  principle (#30).
-- Schedule with review capacity and decision margins.
+- Roadmap applied on GitHub on 2026-12-11: 126 items (18 epics, 108 tasks) in the Isthmos Roadmap
+  project, with sub-issues, blocked-by links, fields, Start/Target dates and milestone due dates
+  through v0.5.0-alpha (section 3).
+- isthmos/.github#20 / PR #33 (in review): six review rounds, all already applied on GitHub; the PR
+  carries the roadmap scripts, AGENTS.md, the PR template and these documents.
+- isthmos/rfcs#16 / PR rfcs#17: the original design document added as a non-normative reference
+  (approved; merged by the human).
 
 Next steps:
-1. Approve PR #33 and the pending application; then run `--update` and the schedule `--apply`.
-2. Human tasks: license (F-LICENSE), role list and field (A-ROLES), board (F-BOARD).
-3. Decide terminology sources and editions (open; resolved in the RFC that needs it).
+1. Merge PR #33.
+2. Human tasks in Foundations: license (F-LICENSE), role list and field (A-ROLES), board (F-BOARD),
+   governance (F-GOVERNANCE).
+3. Recalibrate the schedule after six weeks of Foundations (isthmos/.github#39); later adjustments
+   enter through it or through new issues.
+4. Decide terminology sources and editions (open; resolved in the RFC that needs it).
 
-Reference material outside the repositories:
-- Full design document (Spanish, with English code) in Claude Docs:
-  "Isthmos: lenguaje de programación para salud". Export it as Markdown into
-  `spec/reference/design-document.md` so no agent depends on Claude chat history.
+Reference material:
+- The original design document (English header, Spanish body) is in isthmos/rfcs at
+  `reference/design-vision.md`: non-normative input for the RFCs; follow its table of superseded sections.
