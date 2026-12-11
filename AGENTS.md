@@ -23,6 +23,12 @@ A Task issue has these sections, in this order. A Task missing any of them is no
 apply the stop rule. A Task whose Interfaces section is missing, empty or says "To be determined"
 must not be moved to Ready; an agent that finds one in Ready applies the stop rule.
 
+Before a Task moves to Ready, a fresh session that has not worked on it reviews it against
+this section without implementing anything: every section is complete, the FRs agree with
+each other and with Interfaces, the dependencies are complete and acyclic, and every AC is
+verifiable by the agent or the Verification section names the person who verifies it in the
+pull request review. The review is recorded as a comment on the issue.
+
 1. **Context** — why the task exists and its parent epic.
 2. **Functional requirements** — numbered `FR-n`.
 3. **Non-functional requirements** — numbered `NFR-n`.
@@ -57,6 +63,8 @@ Fields: Status, Type (native issue type), Executor, Size, Priority, Start date, 
    Known limit: agents other than Claude Code, Codex included, can skip the git pre-push hook
    with `git push --no-verify`; only the Claude Code hook blocks that flag, so for those agents
    rule 7.1 rests on this contract and on human review.
+   Each agent session works in its own git worktree, in its own folder, never in the clone
+   of another session (command in section 8).
 4. **Implement only the issue scope.** No extra features, refactors or files outside
    the Interfaces section. Mention anything else you noticed as a comment on the issue.
    Anything you would add on your own initiative (a requirement, task, dependency, field
@@ -150,6 +158,10 @@ gh project item-list 1 --owner isthmos --format json --limit 500 \
 # Status field and option ids
 gh project field-list 1 --owner isthmos --format json \
   --jq '.fields[] | select(.name == "Status")'
+
+# Own worktree for a task, in its own folder (one per agent session)
+git fetch origin
+git worktree add ../<repo>-issue-<number> -b feature/issue-<number>-<slug> origin/develop
 
 # Set Status on an item
 gh project item-edit --id <item-id> --project-id <project-id> \
