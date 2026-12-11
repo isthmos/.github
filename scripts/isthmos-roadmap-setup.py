@@ -390,9 +390,9 @@ task("S-OUTLINE", "spec", "Foundations", "E-SPECBASE",
      size="S", priority="High", blocked_by=["F-AGENTS", "A-DISTRIB"],
      context="The specification is the output of issues, one Markdown file per chapter. AGENTS.md and CLAUDE.md are distributed by A-DISTRIB.",
      fr=["FR-1: README.md with purpose, status and a table of contents.",
-         "FR-2: Chapter files (headings only): 01-lexical-structure, 02-types, 03-operators-and-control-flow, 04-functions, 05-errors-and-contracts, 06-modules, 07-testing, 08-classes, 09-concurrency, 10-standard-namespaces, 11-audit-provenance-consent, 12-packages, 13-authorization, 14-data-access, 15-api, 16-view.",
+         "FR-2: Chapter files (headings only): 01-lexical-structure, 02-types, 03-operators-and-control-flow, 04-functions, 05-errors-and-contracts, 06-modules, 07-testing, 08-classes, 09-concurrency, 10-standard-namespaces, 11-audit-provenance-consent, 12-packages, 13-authorization, 14-data-access, 15-api, 16-view, 17-profiles.",
          "FR-3: CONVENTIONS.md: code examples always fully typed, no single-letter identifiers, English keywords, RFC 2119 wording."],
-     ac=["AC-1: All 16 chapter files exist and are linked from README.md."],
+     ac=["AC-1: All 17 chapter files exist and are linked from README.md."],
      interfaces=["README.md", "CONVENTIONS.md", "chapters/*.md"])
 
 task("S-MVP", "spec", "Foundations", "E-SPECBASE",
@@ -420,14 +420,26 @@ task("R-PROCESS", "rfcs", "Foundations", "E-RFC",
      ac=["AC-1: README.md lists RFC 0000 with status Accepted after human approval."],
      interfaces=["README.md", "template.md", "text/0000-rfc-process.md"])
 
+task("R-REFDOC", "rfcs", "Foundations", "E-RFC",
+     "Add the original design document as a non-normative reference", ["type:docs", "area:governance"],
+     size="XS", priority="High",
+     context="Decision of 2026-12-11: the original design document is kept as source material for the RFCs. It is not a source of requirements (AGENTS.md §1). Its header lists the sections superseded by later decisions. The body stays in Spanish, an exception declared in its header.",
+     fr=["FR-1: Add `reference/design-vision.md` exactly as provided by the human: English header, Spanish body, not translated, no personal data.",
+         "FR-2: Exclude `reference/` from markdownlint in `.markdownlint-cli2.jsonc`."],
+     ac=["AC-1: The file exists with its header unchanged.",
+         "AC-2: markdownlint does not check files under `reference/`."],
+     interfaces=["reference/design-vision.md", ".markdownlint-cli2.jsonc"],
+     verify="Review the rendered Markdown on GitHub; run `npx markdownlint-cli2 \"**/*.md\"` and check that no file under reference/ is reported.")
+
 task("R-BACKFILL", "rfcs", "Foundations", "E-RFC",
      "Record design decisions already taken as accepted RFCs", ["type:rfc"],
-     size="M", priority="Medium", blocked_by=["R-PROCESS"],
-     context="Decisions were taken during the design phase and must be traceable before implementation starts.",
-     fr=["FR-1: One RFC each, status Accepted pending human approval: 0001 Python-like indentation with English keywords; 0002 explicit types everywhere and no single-letter identifiers; 0003 compact type notation (T?, list[T], map[K, V], Code[ValueSet]); 0004 `function` for free functions and `method` in classes, no dunder methods; 0005 try / except / finally and compiler-checked `raises`; 0006 Langium for parser and language server; 0007 canonical data model that maps to FHIR and openEHR without depending on either; 0008 IHE transaction scopes alongside SMART v2 scopes.",
-         "FR-2: Each RFC includes at least one fully typed example and the alternatives that were rejected."],
-     ac=["AC-1: Eight RFC files exist and are listed in the index."],
-     interfaces=["text/0001-*.md … text/0008-*.md", "README.md"])
+     size="M", priority="Medium", blocked_by=["R-PROCESS", "R-REFDOC"],
+     context="Decisions were taken during the design phase and must be traceable before implementation starts. RFC 0006 (Langium for parser and language server) was withdrawn on 2026-12-11: that decision belongs to RFC 0009 (isthmos/rfcs#7). RFC numbers are identifiers and are not reused or renumbered. Non-normative input: `reference/design-vision.md` (the original design document, isthmos/rfcs); follow its table of superseded sections. Requirements come only from this issue (AGENTS.md §1).",
+     fr=["FR-1: One RFC each, status Accepted pending human approval: 0001 Python-like indentation with English keywords; 0002 explicit types everywhere and no single-letter identifiers; 0003 compact type notation (T?, list[T], map[K, V], Code[ValueSet]); 0004 `function` for free functions and `method` in classes, no dunder methods; 0005 try / except / finally and compiler-checked `raises`; 0007 canonical data model that maps to FHIR and openEHR without depending on either; 0008 IHE transaction scopes alongside SMART v2 scopes.",
+         "FR-2: Each RFC includes at least one fully typed example and the alternatives that were rejected.",
+         "FR-3: The RFC index lists RFC 0006 with the status 'Withdrawn: decided by RFC 0009'."],
+     ac=["AC-1: Seven RFC files (0001–0005, 0007, 0008) exist and are listed in the index.", "AC-2: The index lists RFC 0006 as 'Withdrawn: decided by RFC 0009'."],
+     interfaces=["text/0001-*.md … text/0005-*.md", "text/0007-*.md", "text/0008-*.md", "README.md"])
 
 task("R-COMPLANG", "rfcs", "Foundations", "E-RFC",
      "RFC 0009: Compiler and LSP implementation language", ["type:rfc", "area:runtime"],
@@ -451,7 +463,8 @@ task("R-RUSTV01", "rfcs", "Foundations", "E-RFC",
          "FR-2: Runtime boundary: an `isthmos-runtime` crate, so the target can change without changing semantics; how `extern` becomes interop with crates instead of npm.",
          "FR-3: Build pipeline: `isthmos run` and `isthmos test` invoke cargo; the Rust toolchain as a prerequisite; how the toolchain and dependencies are pinned and builds stay reproducible. List every runtime dependency it adds (AGENTS.md §7.4).",
          "FR-4: Package layout: where the code generation package and the `isthmos-runtime` crate live in the monorepo (X-CODEGEN creates them).",
-         "FR-5: Confirm or correct the Rust assumptions already written in X-CODEGEN, X-STDLIB and C-CI, and list any other roadmap issue to update once accepted."],
+         "FR-5: Confirm or correct the Rust assumptions already written in X-CODEGEN, X-STDLIB and C-CI, and list any other roadmap issue to update once accepted.",
+         "FR-6: Generated output can be kept without Isthmos (adoption-risk mitigation, decision of 2026-12-11): the generated Rust is a normal cargo workspace that builds with cargo alone and depends only on the open-source `isthmos-runtime` crate, formatted with rustfmt and with comments pointing to the source line; `dist/frontend` (from v0.5.0-alpha) is a normal React project that builds with its standard tooling without Isthmos."],
      nfr=["NFR-1: Generated code passes `cargo clippy -- -D warnings` (proposed; the RFC confirms or changes it).",
           "NFR-2: Code generation is deterministic."],
      ac=["AC-1: RFC merged with status Accepted after human approval.",
@@ -472,8 +485,8 @@ task("R-DIAG", "rfcs", "v0.1.0-alpha", "E-RFC",
 
 task("R-VIEWAPI", "rfcs", "Foundations", "E-RFC",
      "RFC: Architecture of view and api — two build artifacts and a generated contract", ["type:rfc", "area:api", "area:view"],
-     size="M", priority="High", blocked_by=["R-PROCESS"],
-     context="Decision of 2026-12-11: Isthmos keeps class, interface, concurrency, api and view. The language core and the backend are generated in Rust; view is a higher-level layer that compiles to React, not a competitor to it. This RFC is design only: it fixes the architecture so the health-primitives RFC (isthmos/rfcs#8) and the compiler stage contracts RFC make the type system and the compiler stages support what view and api need. Implementation is planned in v0.4.0-alpha (api) and v0.5.0-alpha (view).",
+     size="M", priority="High", blocked_by=["R-PROCESS", "R-REFDOC"],
+     context="Decision of 2026-12-11: Isthmos keeps class, interface, concurrency, api and view. The language core and the backend are generated in Rust; view is a higher-level layer that compiles to React, not a competitor to it. This RFC is design only: it fixes the architecture so the health-primitives RFC (isthmos/rfcs#8) and the compiler stage contracts RFC make the type system and the compiler stages support what view and api need. Implementation is planned in v0.4.0-alpha (api) and v0.5.0-alpha (view). Non-normative input: `reference/design-vision.md` (the original design document, isthmos/rfcs); follow its table of superseded sections. Requirements come only from this issue (AGENTS.md §1).",
      fr=["FR-1: `isthmos build` output: `dist/backend`, a Rust crate with the server, api handlers, validation, authorization and audit, deployable as a binary or a container; `dist/frontend`, a React and TypeScript project with the generated views and a typed API client, deployable as a static site or a container; `dist/contract`, the OpenAPI specification and the profile types.",
          "FR-2: One source of types: each profile generates one Rust type and one TypeScript type; neither is written by hand.",
          "FR-3: Validation on both sides from one definition: the frontend validates for the user experience and the backend for security; the backend has the last word.",
@@ -578,8 +591,12 @@ epic("E-SPEC01", "spec", "v0.1.0-alpha",
 
 SPEC_CHAPTERS = [
     ("S-LEX", "Chapter 01: lexical structure and syntax", "area:grammar",
-     ["FR-1: Indentation rules (spaces only, 4 per level, tabs are an error), line continuation, comments, literals (integer, decimal, text, boolean, none, date and datetime), identifiers and the full reserved keyword list. The list reserves `view`, `api`, `interface` and `component` from v0.1, although they are implemented later (decision of 2026-12-11); using them as identifiers is an error.",
-      "FR-2: File extension `.isthmos` and MIME type `text/x-isthmos`."]),
+     ["FR-1: Indentation rules (spaces only, 4 per level, tabs are an error), line continuation, comments, literals (integer, decimal, text, boolean, none, date and datetime) and identifiers.",
+      "FR-2: Reserved keywords, all reserved from v0.1 although most are implemented later (decision of 2026-12-11); using one as an identifier is an error. Implemented in v0.1: `let`, `const`, `function`, `if`, `elif`, `else`, `for`, `while`, `match`, `case`, `return`, `break`, `continue`, `and`, `or`, `not`, `in`, `true`, `false`, `none`, `import`, `from`, `as`, `error`, `raises`, `try`, `except`, `finally`, `raise`, `require`, `ensure`, `test`, `expect`. Implemented in v0.2: `class`, `interface`, `method`, `constructor`, `this`, `extends`, `implements`, `public`, `private`, `protected`, `abstract`, `override`, `static`, `readonly`, `async`, `await`. Reserved for later milestones or not yet planned: `conforms`, `profile`, `extension`, `slice`, `invariant`, `bind`, `api`, `roles`, `requires`, `authorization`, `audit`, `view`, `component`, `extern`, `query`, `archetype`, `dataset`, `model`, `consent`, `is`, `pass`, `type`, `super`, `workflow`, `rule`, `mapping`, `on`, `codesystem`, `valueset`, `conceptmap`, `isa`, `via`, `within`, `before`, `after`, `during`, `sign`, `measure`, `questionnaire`, `pathway`, `emergency`, `mcp`, `transaction`, `with`; the string prefix `aql` (openEHR, not planned). The keyword of the structured parallelism block is added when the chapter 09 RFC decides it.",
+      "FR-3: Reserved keywords are allowed as member names after `.`, as field names and as named-argument names, so FHIR element names such as `type`, `class` or `extension` stay usable.",
+      "FR-4: `map[K, V]` is the map type; the declaration of data mappings uses the keyword `mapping`.",
+      "FR-5: The standard namespaces `fhir`, `snomed`, `loinc`, `icd`, `ucum`, `atc`, `whodrug`, `meddra`, `openehr`, `openhie`, `ihe`, `smart`, `db`, `dicom`, `hl7v2` and `gs1` are predeclared names that cannot be redefined; they are not keywords.",
+      "FR-6: File extension `.isthmos` and MIME type `text/x-isthmos`."]),
     ("S-TYPES", "Chapter 02: type system (v0.1 subset)", "area:types",
      ["FR-1: Mandatory type annotations on every declaration, parameter and return type; no implicit any.",
       "FR-2: Basic types and the compact notation T?, list[T], nonempty[T], map[K, V], set[T]; assignability and none-safety rules.",
@@ -620,8 +637,8 @@ task("A-ADVISORS", ".github", "v0.1.0-alpha", "E-AGENTSPEC",
 
 task("R-HEALTHPRIM", "rfcs", "v0.1.0-alpha", "E-SPEC01",
      "RFC: Health primitives in the core type system", ["type:rfc", "area:types", "area:fhir", "area:terminology"],
-     size="M", priority="High", blocked_by=["R-PROCESS", "R-RUSTV01", "A-ADVISORS", "R-VIEWAPI"],
-     context="Some health concepts may belong in the core type system instead of the v0.3 namespaces; if so, chapter 02 (S-TYPES) must define them in v0.1. Today chapter 10 (S-NS, v0.3) holds Quantity[dimension] with UCUM and Code[ValueSet]. Drafted by the advisory role fhir, reviewed by terminology and by a cross-model review; accepted only by a human.",
+     size="M", priority="High", blocked_by=["R-PROCESS", "R-RUSTV01", "A-ADVISORS", "R-VIEWAPI", "R-REFDOC"],
+     context="Some health concepts may belong in the core type system instead of the v0.3 namespaces; if so, chapter 02 (S-TYPES) must define them in v0.1. Today chapter 10 (S-NS, v0.3) holds Quantity[dimension] with UCUM and Code[ValueSet]. Drafted by the advisory role fhir, reviewed by terminology and by a cross-model review; accepted only by a human. Non-normative input: `reference/design-vision.md` (the original design document, isthmos/rfcs); follow its table of superseded sections. Requirements come only from this issue (AGENTS.md §1).",
      fr=["FR-1: For each candidate decide core (chapter 02, v0.1) or namespace (chapter 10, v0.3), with explicit criteria: quantities with UCUM units, including whether unit dimensions are checked at compile time; coded values; dates with partial precision (year, year-month, date, date-time); the relation between T? and FHIR cardinality (0..1, 1..1, 0..*, 1..*) and with list[T] / nonempty[T].",
          "FR-2: Fully typed Isthmos examples for every primitive placed in the core, and their Rust mapping consistent with the Rust target RFC for v0.1.",
          "FR-3: Alternatives, and the consequences of leaving each candidate out of the core.",
@@ -643,7 +660,22 @@ for key, title, area, fr in SPEC_CHAPTERS:
          context="Normative chapter for the v0.1 subset defined in MVP.md, consistent with accepted RFCs 0001–0005.",
          fr=fr,
          ac=["AC-1: Every rule has a valid and an invalid fully typed example.",
-             "AC-2: No contradiction with accepted RFCs; any conflict is raised as `needs:human-decision`."])
+             "AC-2: No contradiction with accepted RFCs; any conflict is raised as `needs:human-decision`."]
+            + (["AC-3: The chapter is merged as a draft and marked Draft; it is accepted only when the task 'Lightweight syntax test' (spec, v0.1.0-alpha) incorporates its findings (decision of 2026-12-11)."] if key in ("S-LEX", "S-TYPES", "S-FLOW", "S-FUNC") else [])
+            + (["AC-4: Before the chapter is accepted, the advisory role fhir verifies against FHIR R5 the list of element names that collide with reserved keywords (FR-3); the pull request that accepts it shows that review."] if key == "S-LEX" else []))
+
+task("T-SYNTAX", "spec", "v0.1.0-alpha", "E-SPEC01",
+     "Lightweight syntax test", ["type:spec", "area:grammar"],
+     executor="Human", size="S", priority="High", blocked_by=["S-LEX", "S-TYPES", "S-FLOW", "S-FUNC"],
+     context="Decision of 2026-12-11: test the syntax with developers before the v0.1 grammar is frozen. Chapters 01 to 04 are merged as drafts; this task tests them, incorporates the findings and marks them accepted. The grammar tasks that implement those chapters are blocked by this task. It replaces the usability test of the original design document with a lighter one.",
+     fr=["FR-1: 3 to 5 developers solve short tasks using the syntax of chapters 01 to 04.",
+         "FR-2: Their errors and doubts are recorded as a comment on this issue, without personal data of the participants.",
+         "FR-3: Each finding is incorporated into the chapter it affects, or recorded as not applicable with the reason, in a pull request linked to this issue that also marks chapters 01 to 04 accepted."],
+     ac=["AC-1: Errors and doubts of every participant are recorded.",
+         "AC-2: Every finding is linked to a chapter change or marked not applicable.",
+         "AC-3: Chapters 01 to 04 are marked accepted."],
+     interfaces=["chapters/01-lexical-structure.md", "chapters/02-types.md", "chapters/03-operators-and-control-flow.md", "chapters/04-functions.md", "Comments on this issue"],
+     verify="Read the recorded findings and the linked pull request.")
 
 epic("E-COMPILER", "isthmos", "v0.1.0-alpha",
      "Epic: Compiler foundation", ["area:grammar", "area:ci"],
@@ -654,7 +686,7 @@ epic("E-COMPILER", "isthmos", "v0.1.0-alpha",
 task("C-SCAFFOLD", "isthmos", "v0.1.0-alpha", "E-COMPILER",
      "Scaffold the monorepo with Langium and pnpm workspaces", ["type:chore", "area:grammar"],
      size="M", priority="High", blocked_by=["F-AGENTS", "R-COMPLANG", "A-DISTRIB", "A-PUSHGUARD", "A-QAGUARD"],
-     context="Base for every compiler task (RFC 0006 Langium, RFC 0009 compiler and LSP implementation language). The package list follows RFC 0009. AGENTS.md, CLAUDE.md and hooks are distributed by A-DISTRIB; nested per-package AGENTS.md content comes from the role tasks (format in A-ROLE-ORCH).",
+     context="Base for every compiler task (RFC 0009, isthmos/rfcs#7: compiler and LSP implementation language). The package list follows RFC 0009. AGENTS.md, CLAUDE.md and hooks are distributed by A-DISTRIB; nested per-package AGENTS.md content comes from the role tasks (format in A-ROLE-ORCH).",
      fr=["FR-1: pnpm workspace with packages: `language` (grammar, AST, validators), `cli`, `lsp` and `vscode-extension`. The code generation package and the `isthmos-runtime` crate are not created here: the walking skeleton (X-SKELETON) creates them after the Rust target RFC for v0.1 (isthmos/rfcs#9) is accepted.",
          "FR-2: Langium generated from `yo langium`, reorganized into the packages above; grammar file `packages/language/src/isthmos.langium`.",
          "FR-3: Vitest configured in every package; ESLint and Prettier at the root.",
@@ -717,7 +749,8 @@ GRAMMAR = [
 ]
 for key, title, spec_dep, fr in GRAMMAR:
     task(key, "isthmos", "v0.1.0-alpha", "E-GRAMMAR", title, ["type:feature", "area:grammar"],
-         size="M", priority="High", blocked_by=["C-INDENT", *spec_dep],
+         size="M", priority="High",
+         blocked_by=["C-INDENT", *spec_dep] + (["T-SYNTAX"] if set(spec_dep) & {"S-LEX", "S-TYPES", "S-FLOW", "S-FUNC"} else []),
          context="Implements the syntax exactly as written in the referenced specification chapter.",
          fr=fr,
          ac=["AC-1: Every valid example of the referenced chapter parses without diagnostics (parser test per example).",
@@ -772,7 +805,8 @@ task("X-SKELETON", "isthmos", "v0.1.0-alpha", "E-EXEC",
           "NFR-2: Code generation is deterministic."],
      ac=["AC-1: `isthmos run` on the example prints the integer.",
          "AC-2: A snapshot test of the generated Rust.",
-         "AC-3: CI runs the example end to end."],
+         "AC-3: CI runs the example end to end.",
+         "AC-4: The generated crate builds with `cargo build` in a CI job without the Isthmos CLI installed (adoption-risk mitigation, isthmos/rfcs#9)."],
      scope_out=["Any construct beyond FR-1", "Diagnostics (X-CODEGEN, after the diagnostics RFC)"],
      interfaces=["provisional fragment in packages/language/src/isthmos.langium", "code generation package and `isthmos-runtime` crate, at the paths defined by isthmos/rfcs#9", "examples/ (one example)"])
 
@@ -933,12 +967,13 @@ epic("E-SPEC03", "spec", "v0.3.0-alpha",
      "Epic: Health capabilities specification", ["type:spec", "area:fhir"],
      goal="Normative chapters for the health-specific parts of the language.",
      scope=["Standard namespaces", "Audit, provenance and consent", "Packages", "Authorization", "Data access"],
-     exit_criteria=["Chapters 10–14 merged"], priority="Medium")
+     exit_criteria=["Chapters 10–14 and 17 merged"], priority="Medium")
 
 SPEC03 = [
     ("S-NS", "Chapter 10: built-in standard namespaces", ["area:fhir", "area:terminology"],
      ["FR-1: fhir (R5 first, version inferred from installed IGs, R6 as ballot), snomed, loinc, icd, ucum, atc, whodrug, meddra, openehr, openhie, ihe, smart, db: what each provides and how its server is configured.",
-      "FR-2: Code[ValueSet] semantics, Quantity[dimension] with UCUM, Id[T] / Ref[T], PHI[T]."]),
+      "FR-2: Code[ValueSet] semantics, Quantity[dimension] with UCUM, Id[T] / Ref[T], PHI[T].",
+      "FR-3: Namespaces are predeclared names that cannot be redefined, not keywords (chapter 01, decision of 2026-12-11)."]),
     ("S-AUDIT", "Chapter 11: audit, provenance and consent", ["area:security"],
      ["FR-1: AuditEvent (IHE BALP) and Provenance generated by default in development and production, adjusted by installed IG profiles.",
       "FR-2: Consent enforced only in production, only for patient data, requires a Consent profile; error ConsentDenied."]),
@@ -952,6 +987,12 @@ SPEC03 = [
      ["FR-1: db for legacy databases, read-only by default; dataset compiled to SQL on FHIR ViewDefinition.",
       "FR-2: Data access is defined as an abstraction with backends; SQL on FHIR is the first backend. Adding a backend (for example AQL for openEHR, epic 'openEHR capabilities') must not require changes to the language syntax or the type system.",
       "FR-3: AQL is out of scope for this chapter."]),
+    ("S-PROFILE", "Chapter 17: profiles", ["area:fhir", "area:types"],
+     ["FR-1: `profile` declarations: constraints on a base type (cardinality, fixed values, bindings to ValueSets, extensions, slices, invariants), fully typed.",
+      "FR-2: One profile mechanism for both sources: StructureDefinitions of installed implementation guides and profiles declared in Isthmos; both produce the same typed representation.",
+      "FR-3: Profiles are nominal: a value of the base type becomes a value of the profile only through `conforms`, which narrows the type when validation succeeds.",
+      "FR-4: Export of declared profiles to FHIR Shorthand (FSH) with `isthmos export fsh`.",
+      "FR-5: Which constraints are checked at compile time and which at run time."]),
 ]
 for key, title, areas, fr in SPEC03:
     task(key, "spec", "v0.3.0-alpha", "E-SPEC03", title, ["type:spec", *areas],
@@ -969,11 +1010,17 @@ epic("E-OPENEHR", "isthmos", None,
      exit_criteria=["The openehr advisory role has instructions, a subagent and copies in every repository",
                     "An Isthmos program runs a typed AQL query through the data access abstraction"])
 
+epic("E-CQL", "isthmos", None,
+     "Epic: Portable clinical logic: CQL/ELM", ["area:fhir", "area:terminology"], priority="Low",
+     goal="Compile rules marked `@portable` to CQL/ELM so they run in existing clinical decision support engines and quality measures. Not planned in any milestone yet; no milestone or dates until it is planned (decision of 2026-12-11). Depends on: an RFC for `rule` declarations and `@` annotations, chapter 17 (profiles), the import of profiles from installed implementation guides, and Code[ValueSet] bindings (isthmos/isthmos#60).",
+     scope=["RFC for `rule` declarations and `@` annotations, including `@portable`", "CQL/ELM output for portable rules"],
+     exit_criteria=["A rule marked `@portable` compiles to CQL/ELM"])
+
 epic("E-FHIR", "isthmos", "v0.3.0-alpha",
      "Epic: FHIR R5 capabilities", ["area:fhir"],
      goal="Write programs that read, validate and write FHIR R5 data, running unchanged on three servers.",
-     scope=["R5 type generation", "FHIR client runtime", "Code[ValueSet]", "Local servers", "End-to-end example and interoperability tests"],
-     exit_criteria=["The end-to-end example passes against HAPI FHIR, Firely Server and Microsoft FHIR Server"])
+     scope=["R5 type generation", "FHIR client runtime", "Code[ValueSet]", "Profiles from installed implementation guides", "Local servers", "End-to-end example and interoperability tests"],
+     exit_criteria=["The end-to-end example passes against HAPI FHIR, Firely Server and Microsoft FHIR Server", "The end-to-end example narrows a resource to a profile of an installed national implementation guide"])
 
 task("H-TYPES", "isthmos", "v0.3.0-alpha", "E-FHIR",
      "fhir namespace: generate R5 types from StructureDefinitions", ["type:feature", "area:fhir", "area:types"],
@@ -1001,6 +1048,16 @@ task("H-VALUESET", "isthmos", "v0.3.0-alpha", "E-FHIR",
      fr=["FR-1: Expand ValueSets at build time ($expand), cache expansions, check exhaustive match over codes."],
      ac=["AC-1: A match missing a code of a closed ValueSet is a compile error listing the missing codes."])
 
+task("H-PROFIMPORT", "isthmos", "v0.3.0-alpha", "E-FHIR",
+     "Profiles from installed implementation guides: StructureDefinitions as types and `conforms`", ["type:feature", "area:fhir", "area:types"],
+     size="L", priority="High", blocked_by=["S-PROFILE", "H-TYPES", "H-VALUESET"],
+     context="Implements the import half of chapter 17 (decision of 2026-12-11), so v0.3.0-alpha works with the profiles of national implementation guides and not only with base FHIR R5. Bindings become Code[ValueSet] types (isthmos/isthmos#60).",
+     fr=["FR-1: Load profile StructureDefinitions from installed implementation guide packages and convert their constraints into types.",
+         "FR-2: `conforms` validates a base resource against a profile and narrows its type."],
+     ac=["AC-1: Snapshot tests for at least two profiles of a published implementation guide.",
+         "AC-2: The PR shows a review by the advisory roles fhir and terminology (mandatory, decision of 2026-12-11)."],
+     interfaces=["profile loading module, at the path defined by the compiler stage contracts RFC"])
+
 task("H-SERVICES", "isthmos", "v0.3.0-alpha", "E-FHIR",
      "isthmos services: local FHIR R5 servers (HAPI, Firely, Microsoft)", ["type:feature", "area:cli", "area:fhir"],
      size="M", priority="High", blocked_by=["X-CLI"],
@@ -1013,19 +1070,32 @@ task("H-SERVICES", "isthmos", "v0.3.0-alpha", "E-FHIR",
 
 task("H-E2E", "isthmos", "v0.3.0-alpha", "E-FHIR",
      "End-to-end example: read and validate a Patient on three FHIR servers", ["type:feature", "area:fhir"],
-     size="M", priority="High", blocked_by=["H-CLIENT", "H-SERVICES"],
-     context="First demonstrable health slice of Isthmos.",
+     size="M", priority="High", blocked_by=["H-CLIENT", "H-SERVICES", "H-PROFIMPORT"],
+     context="First demonstrable health slice of Isthmos. It must show the profiles of national implementation guides (decision of 2026-12-11).",
      fr=["FR-1: examples/patient-read.isthmos creates a synthetic Patient, reads it back, checks its type and prints typed fields.",
-         "FR-2: The same program runs unchanged against the three engines."],
-     ac=["AC-1: CI job runs the example against HAPI; a documented manual run covers Firely and Microsoft."])
+         "FR-2: The same program runs unchanged against the three engines.",
+         "FR-3: The example narrows the Patient with `conforms` to a profile of an installed national implementation guide; the PR names the guide and its version."],
+     ac=["AC-1: CI job runs the example against HAPI; a documented manual run covers Firely and Microsoft.",
+         "AC-2: The CI job includes the `conforms` step of FR-3."])
 
 task("H-INTEROP", "isthmos", "v0.3.0-alpha", "E-FHIR",
      "Interoperability test suite across FHIR servers", ["type:chore", "area:fhir", "area:ci"],
-     size="M", priority="Medium", blocked_by=["H-E2E"],
+     size="M", priority="Medium", blocked_by=["H-CLIENT", "H-SERVICES"],
      context="Servers differ in search, transactions and error responses; the language must hide or document those differences.",
      fr=["FR-1: Test suite for read, search, create, update and transaction executed against each engine.",
          "FR-2: docs/fhir-server-differences.md records every behavioral difference found."],
      ac=["AC-1: Suite runs per engine and reports results in JSON."])
+
+task("Q-GATE", "isthmos", "v0.3.0-alpha", "E-FHIR",
+     "Adoption gate: continue, redefine or stop", ["type:chore", "area:governance"],
+     executor="Human", size="S", priority="High", blocked_by=["H-E2E", "H-INTEROP"],
+     context="Decision of 2026-12-11: the original design document required each phase to be earned with evidence of adoption. This gate closes v0.3.0-alpha; the replanning of v0.4.0-alpha and v0.5.0-alpha starts only after it, so their first tasks are blocked by this issue.",
+     fr=["FR-1: The human defines the adoption metrics in this issue before v0.3.0-alpha closes.",
+         "FR-2: The human decides continue, redefine or stop, with the measured evidence.",
+         "FR-3: The decision and its evidence are recorded in `docs/decisions/` of isthmos/.github."],
+     ac=["AC-1: Metrics, evidence and decision are recorded."],
+     interfaces=["This issue", "docs/decisions/ in isthmos/.github"],
+     verify="Read the recorded decision.")
 
 # ===================================================== v0.4.0-alpha
 
@@ -1038,7 +1108,7 @@ epic("E-API", "isthmos", "v0.4.0-alpha",
 
 task("S-API", "spec", "v0.4.0-alpha", "E-API",
      "Chapter 15: api declarations", ["type:spec", "area:api"],
-     size="M", priority="High", blocked_by=["R-VIEWAPI", "S-AUTH", "S-AUDIT", "S-ASYNC"],
+     size="M", priority="High", blocked_by=["R-VIEWAPI", "S-AUTH", "S-AUDIT", "S-ASYNC", "Q-GATE"],
      context="Normative chapter for api, following the accepted view and api architecture RFC.",
      fr=["FR-1: api declarations: resources, actions and handlers with typed input and output from profiles.",
          "FR-2: How an action declares its required scopes (chapter 13) and its audit (chapter 11).",
@@ -1047,7 +1117,7 @@ task("S-API", "spec", "v0.4.0-alpha", "E-API",
 
 task("R-RUSTAPI", "rfcs", "v0.4.0-alpha", "E-API",
      "RFC: Rust backend for api — server, handlers, deployment and runtime dependencies", ["type:rfc", "area:api", "area:runtime"],
-     size="M", priority="High", blocked_by=["R-VIEWAPI", "R-RUSTV02"],
+     size="M", priority="High", blocked_by=["R-VIEWAPI", "R-RUSTV02", "Q-GATE"],
      context="The view and api architecture RFC fixes what `dist/backend` contains; this RFC decides how it is built in Rust.",
      fr=["FR-1: HTTP server and async runtime, consistent with the Rust target RFC for v0.2.",
          "FR-2: Mapping of api handlers, validation errors and authorization failures to HTTP responses and OperationOutcome.",
@@ -1059,7 +1129,7 @@ task("R-RUSTAPI", "rfcs", "v0.4.0-alpha", "E-API",
 
 task("R-REACT", "rfcs", "v0.4.0-alpha", "E-API",
      "RFC: React and TypeScript target — generated frontend, typed client and runtime dependencies", ["type:rfc", "area:view", "area:api"],
-     size="M", priority="High", blocked_by=["R-VIEWAPI"],
+     size="M", priority="High", blocked_by=["R-VIEWAPI", "Q-GATE"],
      context="Second code generation backend (decision of 2026-12-11). Needed in v0.4.0-alpha for the typed client and in v0.5.0-alpha for view.",
      fr=["FR-1: Layout of `dist/frontend`: project structure, build tool, React and TypeScript versions, and how they are pinned.",
          "FR-2: Typed API client generated from the contract.",
@@ -1082,9 +1152,19 @@ task("A-ROLE-FRONTEND", ".github", "v0.4.0-alpha", "E-AGENTSPEC",
      interfaces=["agents/roles/frontend-react.md", ".claude/agents/frontend-react.md", "the same paths in spec, rfcs and isthmos", "Project 1 fields"],
      verify="wc -l agents/roles/frontend-react.md")
 
+task("P-PROFDECL", "isthmos", "v0.4.0-alpha", "E-API",
+     "Declared profiles: `profile` grammar, validation and FSH export", ["type:feature", "area:fhir", "area:types"],
+     size="M", priority="High", blocked_by=["H-PROFIMPORT", "Q-GATE"],
+     context="Implements the declaration half of chapter 17 (decision of 2026-12-11). The generated contract depends on it.",
+     fr=["FR-1: Grammar and validation of `profile` declarations, in the same typed representation as imported profiles.",
+         "FR-2: `isthmos export fsh` writes declared profiles as FSH."],
+     ac=["AC-1: Exported FSH compiles with SUSHI and the result validates with the FHIR validator.",
+         "AC-2: The PR shows a review by the advisory roles fhir and terminology (mandatory, decision of 2026-12-11)."],
+     interfaces=["packages/language/src/isthmos.langium", "FSH export module, at the path defined by the compiler stage contracts RFC"])
+
 task("P-CONTRACT", "isthmos", "v0.4.0-alpha", "E-API",
      "Generated contract: OpenAPI and profile types in Rust and TypeScript", ["type:feature", "area:api", "area:types"],
-     size="L", priority="High", blocked_by=["S-API", "R-RUSTAPI", "R-REACT", "H-TYPES"],
+     size="L", priority="High", blocked_by=["S-API", "R-RUSTAPI", "R-REACT", "H-TYPES", "P-PROFDECL"],
      context="One source of types (view and api architecture RFC): each profile generates one Rust type and one TypeScript type; neither is written by hand.",
      fr=["FR-1: `dist/contract` holds the OpenAPI specification of every api and the profile types.",
          "FR-2: Each profile used by an api generates one Rust type and one TypeScript type."],
@@ -1177,7 +1257,7 @@ task("U-UILIB", "isthmos", "v0.5.0-alpha", "E-VIEW",
 
 task("U-LICENSE", "isthmos", "v0.5.0-alpha", "E-VIEW",
      "Decide the license of @isthmos/clinical-ui", ["type:chore", "area:governance", "area:view"],
-     executor="Human", size="S", priority="Medium",
+     executor="Human", size="S", priority="Medium", blocked_by=["Q-GATE"],
      context="The clinical component library must be usable in React applications not built with Isthmos (decision of 2026-12-11), so its license is decided on its own.",
      fr=["FR-1: Decide the license of `@isthmos/clinical-ui` (`packages/clinical-ui`) and record it, with the reasons, on this issue."],
      ac=["AC-1: The decision and its reasons are recorded on this issue."])
@@ -1226,7 +1306,7 @@ task("U-EXTERN", "isthmos", "v0.5.0-alpha", "E-VIEW",
 
 task("U-GUIDE", "isthmos", "v0.5.0-alpha", "E-VIEW",
      "Pin the medical imaging reports guide version for the radiology pilot", ["type:chore", "area:fhir"],
-     executor="Human", size="S", priority="High",
+     executor="Human", size="S", priority="High", blocked_by=["Q-GATE"],
      context="The radiology pilot follows the HL7 FHIR Medical Imaging Reports Implementation Guide for Costa Rica, which is still in design and has no URL or version (2026-12-11).",
      fr=["FR-1: If the guide is published, record on this issue its canonical URL and its package id and version.",
          "FR-2: Check that the pinned version covers what the pilot reports need, and list any gap.",

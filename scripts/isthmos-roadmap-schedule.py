@@ -30,6 +30,7 @@ Planning model (change the constants here and re-run):
     milestone begins, without extending the milestone in which they run.
   * SCHEDULE_IN: an epic's tasks are scheduled with an earlier milestone while
     keeping their own milestone.
+  * TASK_SCHEDULE_IN: like SCHEDULE_IN, for a single task.
   * NOT_BEFORE: tasks that cannot start before a given date.
   * Durations are business days; a task starts the business day after every
     task that blocks it ends.
@@ -100,6 +101,10 @@ FIRST = [
 # implementation (isthmos/isthmos#57) starts.
 SCHEDULE_IN = {"E-SPEC03": "v0.2.0-alpha"}
 
+# Task -> milestone it is scheduled with (decision of 2026-12-11: local FHIR servers
+# need only the CLI, so they are built in the v0.2 window and free a lane in v0.3).
+TASK_SCHEDULE_IN = {"H-SERVICES": "v0.2.0-alpha"}
+
 # Tasks that start as soon as their blockers are done, even before their milestone
 # begins (decision of 2026-12-10: validate Langium, significant indentation and Rust
 # generation early, while the specification can still change). They keep their
@@ -168,6 +173,8 @@ def window_of(item):
     """Milestone with which a task is scheduled."""
     if item["key"] in START_EARLY:
         return MILESTONES[0]
+    if item["key"] in TASK_SCHEDULE_IN:
+        return TASK_SCHEDULE_IN[item["key"]]
     return SCHEDULE_IN.get(item.get("parent"), item["milestone"])
 
 
