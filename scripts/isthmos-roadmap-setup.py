@@ -124,37 +124,68 @@ COMMON_DOD = [
     "Progress notes and decisions are recorded as comments on this issue.",
 ]
 
-REPO_DOD = {
-    ".github": ["Files render correctly on GitHub and every link resolves."],
-    "spec": [
-        "Chapter is linked from the specification README table of contents.",
-        "Every code example is fully and explicitly typed and uses descriptive identifiers.",
-        "Open questions are filed as new issues, not left as TODOs in the text.",
-    ],
-    "rfcs": ["RFC follows the template, has a status, and is listed in the RFC index."],
-    "isthmos": [
-        "`pnpm build`, `pnpm lint` and `pnpm test` pass locally and in CI.",
-        "New behavior is covered by tests (parser, validator or end-to-end as relevant).",
-        "No new runtime dependency without an accepted RFC.",
-        "CHANGELOG.md has an entry under Unreleased.",
-    ],
+# Requirements, verification and definition of done depend on the kind of task
+# (decision of 2026-12-11), not on the repository.
+# Code tasks name their stacks with `stack=`; a task that touches both the compiler
+# and Rust lists both and gets both verifications.
+STACKS = {
+    "ts": dict(  # compiler and LSP code, until isthmos/rfcs#7 decides the implementation language
+        nfr=["TypeScript strict mode with pnpm on the current Node.js LTS, until isthmos/rfcs#7 decides the compiler and LSP implementation language.",
+             "Diagnostics include file, line and column, and suggest a fix when one is known.",
+             "Output is deterministic: the same input always produces the same output."],
+        dod=["`pnpm build`, `pnpm lint` and `pnpm test` pass locally and in CI."],
+        verify="pnpm install && pnpm build && pnpm lint && pnpm test"),
+    "rust": dict(  # generated Rust and the isthmos-runtime crate
+        nfr=["Rust on the stable toolchain pinned by isthmos/rfcs#9; no warnings under `cargo clippy -- -D warnings`."],
+        dod=["`cargo build`, `cargo test` and `cargo clippy -- -D warnings` pass locally and in CI."],
+        verify="# from the root of the Rust workspace defined by isthmos/rfcs#9\ncargo build && cargo test && cargo clippy -- -D warnings"),
+    "react": dict(  # React frontend code
+        nfr=["TypeScript strict mode with pnpm."],
+        dod=["`pnpm build`, `pnpm lint` and `pnpm test` pass for the frontend code locally and in CI."],
+        verify="pnpm install && pnpm build && pnpm lint && pnpm test"),
 }
 
-REPO_NFR = {
-    "isthmos": [
-        "TypeScript strict mode; supported on the current Node.js LTS.",
-        "Diagnostics include file, line and column, and suggest a fix when one is known.",
-        "Output is deterministic: the same input always produces the same output.",
-    ],
-    "spec": ["Written in English, normative language uses MUST / SHOULD / MAY (RFC 2119)."],
+CODE_DOD = [
+    "New behavior is covered by tests (parser, validator, runtime or end-to-end as relevant).",
+    "No new runtime dependency (npm or Cargo) without an accepted RFC.",
+    "CHANGELOG.md has an entry under Unreleased.",
+]
+
+# Documentation tasks (Agent tasks in .github, spec and rfcs): no build requirements, no CHANGELOG.
+DOCS = {
+    ".github": dict(nfr=[], dod=["Files render correctly on GitHub and every link resolves."],
+                    verify="Open the rendered files on GitHub and check every link."),
+    "spec": dict(nfr=["Written in English, normative language uses MUST / SHOULD / MAY (RFC 2119)."],
+                 dod=["Chapter is linked from the specification README table of contents.",
+                      "Every code example is fully and explicitly typed and uses descriptive identifiers.",
+                      "Open questions are filed as new issues, not left as TODOs in the text."],
+                 verify="Review the rendered Markdown on GitHub; run `npx markdownlint-cli2 \"**/*.md\"`."),
+    "rfcs": dict(nfr=[], dod=["RFC follows the template, has a status, and is listed in the RFC index."],
+                 verify="Review the rendered Markdown on GitHub; run `npx markdownlint-cli2 \"**/*.md\"`."),
 }
 
-VERIFY = {
-    "isthmos": "pnpm install && pnpm build && pnpm lint && pnpm test",
-    "spec": "Review the rendered Markdown on GitHub; run `npx markdownlint-cli2 \"**/*.md\"`.",
-    "rfcs": "Review the rendered Markdown on GitHub; run `npx markdownlint-cli2 \"**/*.md\"`.",
-    ".github": "Open the rendered files on GitHub and check every link.",
-}
+# Human tasks: no build requirements, no CHANGELOG, no pull request.
+HUMAN_VERIFY = "Read the decision recorded on this issue."
+HUMAN_DOD = [
+    "The decision or result is recorded as a comment on this issue.",
+    "No real patient data anywhere: synthetic data only.",
+    "A person closes this issue.",
+]
+
+
+def profile(item):
+    """NFR, definition of done and verification for a task, from its kind."""
+    if item["executor"] == "Human":
+        return [], HUMAN_DOD, item["verify"] or HUMAN_VERIFY
+    if item["stack"]:
+        nfr, dod, cmds = [], [], []
+        for name in item["stack"]:
+            nfr += STACKS[name]["nfr"]; dod += STACKS[name]["dod"]
+            if STACKS[name]["verify"] not in cmds:
+                cmds.append(STACKS[name]["verify"])
+        return nfr, COMMON_DOD + dod + CODE_DOD, item["verify"] or "\n".join(cmds)
+    docs = DOCS[item["repo"]]
+    return docs["nfr"], COMMON_DOD + docs["dod"], item["verify"] or docs["verify"]
 
 # ------------------------------------------------------------------ issues
 # Each item: key, kind (epic|task), repo, milestone, title, labels,
@@ -173,12 +204,13 @@ def epic(key, repo, milestone, title, labels, goal, scope, exit_criteria, priori
 
 def task(key, repo, milestone, parent, title, labels, *, context, fr, ac,
          nfr=(), scope_in=(), scope_out=(), interfaces=(), blocked_by=(),
-         executor="Agent", size="M", priority="Medium", verify=None):
+         executor="Agent", size="M", priority="Medium", verify=None, stack=()):
     ITEMS.append(dict(key=key, kind="task", repo=repo, milestone=milestone, title=title,
                       labels=list(labels), executor=executor, size=size, priority=priority,
                       parent=parent, blocked_by=list(blocked_by), context=context,
                       fr=list(fr), nfr=list(nfr), ac=list(ac), scope_in=list(scope_in),
-                      scope_out=list(scope_out), interfaces=list(interfaces), verify=verify))
+                      scope_out=list(scope_out), interfaces=list(interfaces), verify=verify,
+                      stack=list(stack)))
 
 
 # ===================================================== Foundations
@@ -415,6 +447,22 @@ task("D-FHIRVER", ".github", "Foundations", "E-FOUND",
          "AC-2: The scripts match the issues on GitHub (blocked-by links compared)."],
      interfaces=["docs/CONTEXT.md", "docs/decisions/2026-12-09-agent-specialization-and-rust-target.md", "scripts/isthmos-roadmap-setup.py", "scripts/isthmos-roadmap-schedule.py"],
      verify="Compare the blocked-by links on GitHub with the scripts; review the rendered Markdown.")
+
+task("D-TASKKINDS", ".github", "Foundations", "E-FOUND",
+     "Roadmap scripts: requirements by task kind, defined Interfaces, one file per decision", ["type:chore", "area:governance"],
+     size="S", priority="High",
+     context="Decision of 2026-12-11: non-functional requirements, verification and definition of done depended on the repository, so Human tasks in isthmos/isthmos asked for pnpm and CHANGELOG, and Rust tasks had no cargo checks. Several tasks had no Interfaces. It is done now and blocks the monorepo scaffold (isthmos/isthmos#28) and the walking skeleton (isthmos/isthmos#64), the first Rust code.",
+     fr=["FR-1: Requirements, verification and definition of done depend on the task kind: compiler and LSP code (TypeScript strict and pnpm until isthmos/rfcs#7 decides), Rust code generated or in the `isthmos-runtime` crate (`cargo build`, `cargo test`, `cargo clippy -- -D warnings`), React frontend (TypeScript strict and pnpm), Human or documentation tasks (no build requirements, no CHANGELOG). A task that touches several kinds carries every verification.",
+         "FR-2: Every task has its Interfaces defined; the setup script refuses a task without them.",
+         "FR-3: AGENTS.md: a task whose Interfaces are not defined cannot move to Ready.",
+         "FR-5: Human tasks need no pull request: they are done when the decision is recorded as a comment on the issue and a person closes it.",
+         "FR-6: The Rust verification states that cargo runs from the root of the Rust workspace defined by isthmos/rfcs#9.",
+         "FR-4: docs/decisions/ has one file per decision: agent specialization and Rust target, design vision review, FHIR version support; references point to the new files."],
+     ac=["AC-1: The walking skeleton (isthmos/isthmos#64) shows both the pnpm and the cargo verification.",
+         "AC-2: No task body on GitHub says 'To be determined'; no Human task asks for pnpm or CHANGELOG.",
+         "AC-3: The scripts match the issues on GitHub (blocked-by links compared)."],
+     interfaces=["scripts/isthmos-roadmap-setup.py", "AGENTS.md", "docs/decisions/*.md"],
+     verify="python3 scripts/isthmos-roadmap-setup.py --update ALL; compare the blocked-by links with the scripts; read the rendered bodies of #64, #59 and #84.")
 
 epic("E-RFC", "rfcs", "Foundations",
      "Epic: RFC process and recorded decisions", ["type:rfc", "area:governance"],
@@ -697,7 +745,7 @@ epic("E-COMPILER", "isthmos", "v0.1.0-alpha",
 
 task("C-SCAFFOLD", "isthmos", "v0.1.0-alpha", "E-COMPILER",
      "Scaffold the monorepo with Langium and pnpm workspaces", ["type:chore", "area:grammar"],
-     size="M", priority="High", blocked_by=["F-AGENTS", "R-COMPLANG", "A-DISTRIB", "A-PUSHGUARD", "A-QAGUARD"],
+     size="M", priority="High", blocked_by=["D-TASKKINDS", "F-AGENTS", "R-COMPLANG", "A-DISTRIB", "A-PUSHGUARD", "A-QAGUARD"],
      context="Base for every compiler task (RFC 0009, isthmos/rfcs#7: compiler and LSP implementation language). The package list follows RFC 0009. AGENTS.md, CLAUDE.md and hooks are distributed by A-DISTRIB; nested per-package AGENTS.md content comes from the role tasks (format in A-ROLE-ORCH).",
      fr=["FR-1: pnpm workspace with packages: `language` (grammar, AST, validators), `cli`, `lsp` and `vscode-extension`. The code generation package and the `isthmos-runtime` crate are not created here: the walking skeleton (X-SKELETON) creates them after the Rust target RFC for v0.1 (isthmos/rfcs#9) is accepted.",
          "FR-2: Langium generated from `yo langium`, reorganized into the packages above; grammar file `packages/language/src/isthmos.langium`.",
@@ -808,7 +856,7 @@ epic("E-EXEC", "isthmos", "v0.1.0-alpha",
 
 task("X-SKELETON", "isthmos", "v0.1.0-alpha", "E-EXEC",
      "Walking skeleton: from .isthmos to Rust and cargo run", ["type:feature", "area:runtime"],
-     size="S", priority="High", blocked_by=["C-SCAFFOLD", "R-RUSTV01", "A-ROLE-EXEC"],
+     size="S", priority="High", blocked_by=["D-TASKKINDS", "C-SCAFFOLD", "R-RUSTV01", "A-ROLE-EXEC"],
      context="Decision of 2026-12-10: validate Langium, the Rust target and the cargo pipeline end to end early, while the specification can still change. The smallest program goes through every stage; X-CODEGEN builds on this skeleton instead of starting from scratch. It is the first Rust code and sets the conventions X-CODEGEN inherits, so it is done in the execution role. Mapping, runtime boundary, pipeline and package layout follow the accepted Rust target RFC for v0.1 (isthmos/rfcs#9).",
      fr=["FR-1: A program with one function that returns an integer and prints it is parsed, translated to Rust and run with cargo through `isthmos run`.",
          "FR-2: It may use a provisional grammar fragment, marked as provisional in the grammar file; the grammar tasks replace it.",
@@ -1401,6 +1449,21 @@ def ref(item):
     return f"{ORG}/{item['repo']}#{item['number']}"
 
 
+# ---------- task kinds and interfaces (decision of 2026-12-11)
+_STACK = {'C-SCAFFOLD': 'ts', 'C-CI': 'ts rust', 'C-INDENT': 'ts', 'G-DECL': 'ts', 'G-FUNC': 'ts', 'G-OPS': 'ts', 'G-FLOW': 'ts', 'G-LOOPS': 'ts', 'G-COLL': 'ts', 'G-ERR': 'ts', 'G-MOD': 'ts', 'G-TEST': 'ts', 'V-TYPES': 'ts', 'V-RULES': 'ts', 'V-RAISES': 'ts', 'V-MATCH': 'ts', 'X-SKELETON': 'ts rust', 'X-CODEGEN': 'ts rust', 'X-STDLIB': 'ts rust', 'X-CLI': 'ts rust', 'X-EXAMPLES': 'ts rust', 'L-VSCODE': 'ts', 'I-CLASS': 'ts rust', 'I-ASYNC': 'ts rust', 'I-PARALLEL': 'ts rust', 'I-STDIO': 'ts rust', 'H-TYPES': 'ts rust', 'H-TYPESR4': 'ts rust', 'H-CLIENT': 'ts rust', 'H-VALUESET': 'ts rust', 'H-PROFIMPORT': 'ts', 'H-SERVICES': 'ts', 'H-E2E': 'ts rust', 'H-INTEROP': 'rust', 'P-PROFDECL': 'ts', 'P-CONTRACT': 'ts rust react', 'P-VALID': 'ts rust react', 'P-SERVER': 'ts rust', 'P-AUTH': 'ts rust', 'P-AUDIT': 'ts rust', 'P-CLIENT': 'ts react', 'P-BUILD': 'ts rust', 'P-E2E': 'ts rust', 'U-UILIB': 'react', 'U-CODEPICK': 'react', 'U-SDC': 'react', 'U-CODEGEN': 'ts react', 'U-AUTH': 'ts react', 'U-EXTERN': 'ts react', 'U-PILOT': 'ts rust react'}
+_IFACES = {'S-LEX': ['chapters/01-lexical-structure.md', 'README.md (table of contents)'], 'S-TYPES': ['chapters/02-types.md', 'README.md (table of contents)'], 'S-FLOW': ['chapters/03-operators-and-control-flow.md', 'README.md (table of contents)'], 'S-FUNC': ['chapters/04-functions.md', 'README.md (table of contents)'], 'S-ERR': ['chapters/05-errors-and-contracts.md', 'README.md (table of contents)'], 'S-MOD': ['chapters/06-modules.md', 'README.md (table of contents)'], 'S-TEST': ['chapters/07-testing.md', 'README.md (table of contents)'], 'S-CLASS': ['chapters/08-classes.md', 'README.md (table of contents)'], 'S-ASYNC': ['chapters/09-concurrency.md', 'README.md (table of contents)'], 'S-NS': ['chapters/10-standard-namespaces.md', 'README.md (table of contents)'], 'S-AUDIT': ['chapters/11-audit-provenance-consent.md', 'README.md (table of contents)'], 'S-PKG': ['chapters/12-packages.md', 'README.md (table of contents)'], 'S-AUTH': ['chapters/13-authorization.md', 'README.md (table of contents)'], 'S-DATA': ['chapters/14-data-access.md', 'README.md (table of contents)'], 'S-API': ['chapters/15-api.md', 'README.md (table of contents)'], 'S-VIEW': ['chapters/16-view.md', 'README.md (table of contents)'], 'S-PROFILE': ['chapters/17-profiles.md', 'README.md (table of contents)'], 'F-LICENSE': ['LICENSE in .github, spec, rfcs and isthmos', 'README.md of each repository (License section)'], 'F-BOARD': ['Project 1 (Isthmos Roadmap): fields, views and workflows'], 'F-GOVERNANCE': ['This issue', 'docs/decisions/ in isthmos/.github'], 'I-CLASS': ['packages/language/src/isthmos.langium', 'packages/language/src/validation/*.ts', 'code generation package, at the path defined by isthmos/rfcs#9', 'packages/language/test/**/*.test.ts'], 'I-ASYNC': ['packages/language/src/isthmos.langium', 'packages/language/src/validation/*.ts', 'code generation package, at the path defined by isthmos/rfcs#9', 'async module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9'], 'I-PARALLEL': ['packages/language/src/isthmos.langium', 'packages/language/src/validation/*.ts', 'code generation package, at the path defined by isthmos/rfcs#9', 'async module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9'], 'I-STDIO': ['stdlib `.isthmos` declarations for files, JSON, CSV, arguments and environment', 'io module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9'], 'H-CLIENT': ['fhir client module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9', 'fhir namespace binding in the code generation package, at the path defined by isthmos/rfcs#9', '`isthmos.toml` (FHIR server base URL)', "contract tests with a mock FHIR server in the crate's tests"], 'H-VALUESET': ['packages/language/src/validation/*.ts (Code[ValueSet] checks)', 'terminology client module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9', '`isthmos.toml` (terminology server)'], 'H-SERVICES': ['packages/cli/src/*.ts (`isthmos services`)', 'packages/cli/services/ (container definitions for HAPI FHIR, Firely Server and Microsoft FHIR Server)'], 'H-E2E': ['examples/fhir-patient/ (program and `isthmos.toml`)', '.github/workflows/ci.yml (end-to-end job)'], 'H-INTEROP': ['interoperability tests in the `isthmos-runtime` crate tests, at the path defined by isthmos/rfcs#9', '.github/workflows/interop.yml'], 'P-CONTRACT': ['OpenAPI and type emitters in the code generation package, at the paths defined by the compiler stage contracts RFC', '`dist/contract` layout defined by isthmos/rfcs#12'], 'P-VALID': ['validator emitters (Rust and TypeScript) in the code generation package', 'validation module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9'], 'P-SERVER': ['Rust server emitter in the code generation package', 'server module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9', '`dist/backend` layout defined by isthmos/rfcs#12'], 'P-AUTH': ['auth module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9', 'packages/language/src/validation/*.ts (scope checks)'], 'P-AUDIT': ['audit module of the `isthmos-runtime` crate, at the path defined by isthmos/rfcs#9 (AuditEvent and Provenance)'], 'P-CLIENT': ['TypeScript client emitter in the code generation package', '`dist/contract` layout defined by isthmos/rfcs#12'], 'P-BUILD': ['packages/cli/src/*.ts (`isthmos build`)'], 'P-E2E': ['examples/api-keycloak/ (program, `isthmos.toml`, Keycloak realm with synthetic users)', '.github/workflows/ci.yml (end-to-end job)'], 'U-LICENSE': ['This issue', 'packages/clinical-ui/LICENSE', 'docs/decisions/ in isthmos/.github'], 'U-CODEPICK': ['packages/clinical-ui/src/code-picker/*'], 'U-SDC': ['packages/clinical-ui/src/questionnaire/*'], 'U-CODEGEN': ['React emitter in the code generation package, at the path defined by the React/TS target RFC', '`dist/frontend` layout defined by isthmos/rfcs#12'], 'U-AUTH': ['frontend auth module emitted into `dist/frontend`', 'packages/language/src/validation/*.ts (compile-time authorization)'], 'U-EXTERN': ['packages/language/src/isthmos.langium (`extern component`, hooks, themes)', 'React emitter in the code generation package'], 'U-GUIDE': ['This issue (comment with the pinned guide)'], 'U-PILOT': ['examples/radiology-pilot/ (synthetic data only)']}
+for _item in ITEMS:
+    if _item["kind"] != "task":
+        continue
+    if _item["key"] in _STACK:
+        _item["stack"] = _STACK[_item["key"]].split()
+    if _item["key"] in _IFACES:
+        assert not _item["interfaces"], _item["key"]
+        _item["interfaces"] = _IFACES[_item["key"]]
+    assert _item["interfaces"], f"{_item['key']}: Interfaces not defined"
+    assert _item["executor"] == "Human" or _item["repo"] != "isthmos" or _item["stack"], f"{_item['key']}: no stack"
+
+
 def bullets(lines):
     return "\n".join(f"- {line}" for line in lines) if lines else "- None"
 
@@ -1415,8 +1478,9 @@ def render(item, index):
                   "## Exit criteria", bullets(item["exit_criteria"]), "",
                   "## Tasks", "Tracked as sub-issues of this epic."]
         return "\n".join(lines)
-    nfr = REPO_NFR.get(item["repo"], []) + item["nfr"]
-    dod = COMMON_DOD + REPO_DOD.get(item["repo"], [])
+    base_nfr, base_dod, verify = profile(item)
+    nfr = base_nfr + item["nfr"]
+    dod = base_dod
     lines += ["## Context", item["context"]]
     if parent:
         lines += ["", f"Parent epic: {ref(parent)}"]
@@ -1427,9 +1491,9 @@ def render(item, index):
               "**In:** " + ("; ".join(item["scope_in"]) if item["scope_in"] else "Exactly the requirements above."),
               "",
               "**Out:** " + ("; ".join(item["scope_out"]) if item["scope_out"] else "Anything not listed above."),
-              "", "## Interfaces", bullets(item["interfaces"]) if item["interfaces"] else "- To be determined by the implementer within the scope; list them in the PR.",
+              "", "## Interfaces", bullets(item["interfaces"]),
               "", "## Dependencies", bullets([f"Blocked by {ref(b)} — {b['title']}" for b in blockers]),
-              "", "## Verification", "```bash", item["verify"] or VERIFY[item["repo"]], "```",
+              "", "## Verification", "```bash", verify, "```",
               "", "## Definition of done", "\n".join(f"- [ ] {d}" for d in dod),
               "", "## Execution", f"Executor: **{item['executor']}** · Size: **{item['size']}** · Priority: see the project field"]
     return "\n".join(lines)
