@@ -57,6 +57,12 @@ Fields: Status, Type (native issue type), Executor, Size, Priority, Start date, 
 3. **Branch** from `develop`: `feature/issue-<number>-<slug>`, where `<slug>` is a short
    kebab-case summary of the title (example: `feature/issue-9-agent-protocol`).
    See section 4 for the branching model.
+   Once per clone, enable the git pre-push hook that rejects pushes to `develop` and `main`:
+   `git config core.hooksPath .githooks`. Claude Code also runs a PreToolUse hook that blocks
+   those pushes and merges, and warns when this setting is missing (see the README).
+   Known limit: agents other than Claude Code, Codex included, can skip the git pre-push hook
+   with `git push --no-verify`; only the Claude Code hook blocks that flag, so for those agents
+   rule 7.1 rests on this contract and on human review.
    Each agent session works in its own git worktree, in its own folder, never in the clone
    of another session (command in section 8).
 4. **Implement only the issue scope.** No extra features, refactors or files outside
