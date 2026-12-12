@@ -529,6 +529,19 @@ task("D-PROTOFIX", ".github", "Foundations", "E-FOUND",
      interfaces=["scripts/isthmos-roadmap-setup.py"],
      verify="python3 scripts/isthmos-roadmap-setup.py --update A-PROTOCHECK,A-DISTRIB; read the rendered bodies of #23, #25 and the two new tasks; read the Ready review comment on #23.")
 
+task("D-REFRULE", ".github", "Foundations", "E-FOUND",
+     "Allow edits to reference/ files listed in an issue's Interfaces", ["type:chore", "area:governance"],
+     size="XS", priority="Medium",
+     context="Decisions of 2026-12-11. AGENTS.md §6 rule 7 forbids any edit under `reference/`, so not even an issue can ask for one. The same task records two lessons learned on isthmos/.github#29: #3 (values chosen for the setup script are [MINE]) and #4 (`gh pr edit` fails; labels go through the REST API).",
+     fr=["FR-1: AGENTS.md §6 rule 7: files under `reference/` are never edited unless an issue lists the file in its Interfaces.",
+         "FR-2: AGENTS.md §3.4: the values passed to the setup script when creating issues (priority, size, labels, milestone, parent epic, dependencies) are [MINE] and are proposed before the script runs.",
+         "FR-3: AGENTS.md §8: the command to set pull request labels through the REST API."],
+     ac=["AC-1: AGENTS.md §6 rule 7 has the exception.",
+         "AC-2: AGENTS.md §3.4 has the setup-script sentence.",
+         "AC-3: AGENTS.md §8 has the `gh api` labels command."],
+     interfaces=["AGENTS.md", "scripts/isthmos-roadmap-setup.py (this task)"],
+     verify="Read AGENTS.md §3.4, §6 and §8 on GitHub; run `npx markdownlint-cli2 AGENTS.md`.")
+
 epic("E-RFC", "rfcs", "Foundations",
      "Epic: RFC process and recorded decisions", ["type:rfc", "area:governance"],
      goal="Every design decision is written down with its reasoning so humans and agents can rely on it.",
